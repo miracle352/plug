@@ -9,6 +9,7 @@ import { agentAddress } from "./chain.js";
 import { TOKENS } from "./config.js";
 import { driver } from "./checkout.js";
 import { createOrder, getOrder, listOrders, newOrderId, updateOrder } from "./orders.js";
+import { agentExists, checkPayment } from "./guard.js";
 import { readProduct } from "./price.js";
 import { PAY_CURRENCIES, quote, type PayCurrency } from "./quote.js";
 import { settleFulfilled, settleRefused } from "./settle.js";
@@ -81,6 +82,9 @@ app.post("/orders", async (c) => {
   if (!PAY_CURRENCIES.includes(currency as PayCurrency)) {
     return c.json({ error: `currency must be one of ${PAY_CURRENCIES.join(", ")}` }, 400);
   }
+  if (agentId !== undefined && !(await agentExists(String(agentId)))) {
+    return c.json({ error: `agent ${agentId} is not registered on ERC-8004 (Celo mainnet)` }, 403);
+  }
   try {
     const product = await readProduct(url);
     const q = await quote(product.priceUsd, currency as PayCurrency);
@@ -90,7 +94,7 @@ app.post("/orders", async (c) => {
       status: "quoted",
       product,
       deliverTo: { email },
-      buyer: { agentId },
+      buyer: { agentId: agentId === undefined ? undefined : String(agentId) },
       pay: { currency: q.currency, amount: q.amount.toString(), display: q.display, usdEquivalent: q.usdEquivalent },
       expiresAt: new Date(Date.now() + QUOTE_TTL_MS).toISOString(),
     });
@@ -116,6 +120,16 @@ async function payGate(c: Context, next: () => Promise<void>) {
   if (Date.parse(order.expiresAt) < Date.now()) return c.json({ error: "quote expired, create a new order" }, 410);
   const wantsNgn = c.req.path.endsWith("/pay-ngn");
   if (wantsNgn !== (order.pay.currency === "cNGN")) return c.json({ error: "wrong pay route for this currency" }, 400);
+
+  // A signed payment is checked before it is settled, so a refused buyer keeps their money.
+  const signature = c.req.header("PAYMENT-SIGNATURE") ?? c.req.header("X-PAYMENT");
+  if (signature) {
+    const verdict = await checkPayment(order, signature);
+    if ("error" in verdict) {
+      console.log(`[guard] ${id} refused: ${verdict.error}`);
+      return c.json({ error: verdict.error }, verdict.status);
+    }
+  }
 
   await next();
 

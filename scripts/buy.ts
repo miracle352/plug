@@ -21,7 +21,8 @@ const account = privateKeyToAccount(key);
 const created = await fetch(`${PLUG}/orders`, {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({ url, currency, email }),
+  // Set BUYER_AGENT_ID to buy as a registered ERC-8004 agent.
+  body: JSON.stringify({ url, currency, email, agentId: process.env.BUYER_AGENT_ID || undefined }),
 });
 const body: any = await created.json();
 if (!created.ok) throw new Error(body.error ?? `order failed: ${created.status}`);
