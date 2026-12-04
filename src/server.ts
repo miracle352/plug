@@ -129,7 +129,7 @@ async function payGate(c: Context, next: () => Promise<void>) {
     addTx: { label: `x402 payment (${order.pay.display})`, hash: settled.transaction },
   });
   driver()
-    .start(paid)
+    .then((d) => d.start(paid))
     .catch((e) => updateOrder(id, { status: "failed", note: String(e?.message ?? e) }));
 }
 

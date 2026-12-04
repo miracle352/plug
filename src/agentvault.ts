@@ -1,0 +1,139 @@
+import {
+  addToCartShopify,
+  catalogFromTokens,
+  chromium,
+  classifyCheckoutSignals,
+  classifyOutcome,
+  detectPlatform,
+  dismissConsent,
+  dismissPopup,
+  fillCheckout,
+  type Catalog,
+  type Platform,
+} from "@agentvault/playwright/playbooks";
+import { listTokens, recipesForUrl } from "@agentvault/playwright";
+import type { CheckoutDriver } from "./checkout.js";
+import { getOrder, updateOrder, type Order } from "./orders.js";
+import { settleFulfilled, settleRefused } from "./settle.js";
+
+// Places the order on the real store through Agent Vault. Plug's code only
+// ever holds mock tokens; the proxy types the real card inside its own browser.
+// No language model anywhere in this path: platform playbooks from the SDK,
+// selected by detecting the store's platform.
+
+const SUPPORTED: Platform[] = ["shopify", "stripe-payment-link", "stripe-checkout", "gumroad", "woocommerce", "lemonsqueezy"];
+const DEMO_HOST = "app.agentvault.io";
+
+// Agent Vault refusals that happen before a card number reaches the store.
+// Nothing was charged, so the buyer gets everything back.
+const REFUSED_BEFORE_CHARGE = new Set([
+  "limit_reached",
+  "merchant_blocked",
+  "card_paused",
+  "account_paused",
+  "card_blocked",
+  "approval_denied",
+  "approval_timeout",
+  "destination_unauthorized",
+  "checkout_total_unknown",
+]);
+
+const log = (id: string) => (m: string) => console.log(`[vault ${id}] ${m}`);
+
+async function fillDemo(page: any, cat: Catalog, total: number) {
+  // Agent Vault's practice checkout: a plain form, charges nothing.
+  await page.fill("#firstName", cat.firstName!);
+  await page.fill("#lastName", cat.lastName!);
+  await page.fill("#street", cat.street1!);
+  await page.fill("#city", cat.city!);
+  await page.fill("#state", cat.state!);
+  await page.fill("#zip", cat.zip!);
+  await page.fill("#expiryMonth", cat.exp!.slice(0, 2));
+  await page.fill("#expiryYear", `20${cat.exp!.slice(2)}`);
+  // Number, then CVV, with nothing in between.
+  // The practice page shows a $20.00 order whatever Plug charged for the test.
+  await page.fill("#cardNumber", cat.cardNumber!, { amount: 20, currency: "USD" });
+  await page.fill("#cvv", cat.cardCvv!);
+  await page.click("#submit");
+}
+
+async function run(order: Order) {
+  const L = log(order.id);
+  const url = order.product.url;
+  const total = order.product.priceUsd;
+
+  const recipe = await recipesForUrl(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (recipe?.merchant?.deadEnd) {
+    return settleRefused(order.id, `store can't take a card for this (${recipe.merchant.deadEnd.type})`);
+  }
+
+  const tokens = await listTokens();
+  const cat = catalogFromTokens(tokens);
+  if (!cat.cardNumber) throw new Error("no card in the vault for this key");
+  // Receipts and download links go to the buyer, not the vault owner.
+  cat.email = order.deliverTo.email;
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await dismissConsent(page).catch(() => {});
+    await dismissPopup(page).catch(() => {});
+
+    const isDemo = new URL(url).host === DEMO_HOST;
+    const platform: Platform = isDemo ? "unknown" : await detectPlatform(page);
+    L(`platform ${isDemo ? "agent-vault-demo" : platform}`);
+
+    if (!isDemo && !SUPPORTED.includes(platform)) {
+      return settleRefused(order.id, `Plug can't check out on this kind of store yet (${platform})`);
+    }
+
+    if (isDemo) {
+      await fillDemo(page, cat, total);
+    } else {
+      if (platform === "shopify") L(await addToCartShopify(page, url, L));
+      const signals = await classifyCheckoutSignals(page).catch(() => null);
+      L(`signals ${JSON.stringify(signals)}`);
+      const res = await fillCheckout(page, platform, cat, { log: L, place: true, amount: total, currency: "USD" });
+      if (!res.filled) return settleRefused(order.id, `couldn't fill this checkout (${res.gateway ?? "unknown"})`);
+    }
+
+    let outcome = await classifyOutcome(page, isDemo ? 20_000 : 80_000);
+    if (outcome.startsWith("CHALLENGE")) {
+      // A 3-D Secure or OTP step: hand the live page to the card owner.
+      L("challenge, handing over to the card owner");
+      updateOrder(order.id, { note: "waiting for the card owner to approve a bank check" });
+      await page.requestChallengeHandoff();
+      outcome = await classifyOutcome(page, 60_000);
+    }
+    L(`outcome ${outcome}`);
+
+    if (outcome === "SUCCESS" || (isDemo && outcome === "AMBIGUOUS")) {
+      await page.recordOutcome({ orderTotal: `$${total.toFixed(2)}` }).catch(() => {});
+      return settleFulfilled(order.id, total, isDemo ? "Agent Vault practice checkout" : `order placed on ${new URL(url).host}`);
+    }
+    if (outcome === "DECLINED") return settleRefused(order.id, "the store declined the card");
+    // Unclear whether the store took the money: don't refund blind.
+    return updateOrder(order.id, { status: "failed", note: `outcome unclear (${outcome}); check the card statement before refunding` });
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
+
+export const agentVault: CheckoutDriver = {
+  name: "agentvault",
+  async start(order) {
+    updateOrder(order.id, { status: "checking_out", note: "Agent Vault is placing the order" });
+    try {
+      await run(getOrder(order.id)!);
+    } catch (e: any) {
+      const code = e?.code as string | undefined;
+      if (code && REFUSED_BEFORE_CHARGE.has(code)) {
+        log(order.id)(`refused before charge: ${code}`);
+        await settleRefused(order.id, `Agent Vault refused: ${code}`);
+        return;
+      }
+      updateOrder(order.id, { status: "failed", note: `${code ?? "error"}: ${String(e?.message ?? e).slice(0, 300)}` });
+    }
+  },
+};

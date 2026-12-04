@@ -97,9 +97,20 @@ function fromMeta(url: URL, html: string): Product | null {
   return { url: url.toString(), title: meta("og:title") ?? "Item", priceUsd: Number(amount), source: "meta" };
 }
 
+// Agent Vault's practice checkout has no product data and charges nothing.
+// It's only accepted when ALLOW_PRACTICE=1, at a token price, so the whole
+// pipeline can be exercised without a real card.
+function practice(url: URL): Product | null {
+  if (url.host !== "app.agentvault.io" || !url.pathname.startsWith("/demo-checkout")) return null;
+  if (process.env.ALLOW_PRACTICE !== "1") throw new Error("The practice checkout is turned off on this server.");
+  return { url: url.toString(), title: "Agent Vault practice checkout", priceUsd: Number(process.env.PRACTICE_PRICE_USD ?? 0.05), source: "meta" };
+}
+
 export async function readProduct(link: string): Promise<Product> {
   const url = new URL(link);
   if (url.protocol !== "https:") throw new Error("Only https links are supported.");
+  const p = practice(url);
+  if (p) return p;
   const page = await get(url.toString());
   if (!page.ok) throw new Error(`The store answered ${page.status}.`);
   const final = new URL(page.finalUrl || url.toString());
