@@ -16,7 +16,8 @@
     "start": "tsx src/server.ts",
     "dev": "tsx watch src/server.ts",
     "buy": "tsx scripts/buy.ts",
-    "x402:check": "tsx scripts/x402-check.ts"
+    "x402:check": "tsx scripts/x402-check.ts",
+    "send": "tsx scripts/send.ts"
   },
   "dependencies": {
     "@celo/attribution-tags": "latest",

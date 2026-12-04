@@ -19,8 +19,8 @@ const PAY_TO = agentAddress();
 
 // EIP-712 domains the facilitator expects for each asset (from x402.celo.org).
 const ASSET_EXTRA: Record<PayCurrency, Record<string, string>> = {
-  USDT: { name: "Tether USD", version: "1" },
-  USDC: { name: "USDC", version: "2" },
+  USDT: { name: "Tether USD", version: "1", assetTransferMethod: "eip3009" },
+  USDC: { name: "USDC", version: "2", assetTransferMethod: "eip3009" },
   cNGN: { name: "cNGN", version: "1", assetTransferMethod: "permit2" },
   wARS: { name: "Peso Argentino", version: "1", assetTransferMethod: "permit2" },
   wBRL: { name: "Real Brasileño", version: "1", assetTransferMethod: "permit2" },
