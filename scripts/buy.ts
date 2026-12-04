@@ -49,4 +49,6 @@ if (res.status !== 200) {
 const settled = header ? decodePaymentResponseHeader(header) : undefined;
 console.log(`paid from ${account.address}`);
 console.log(`tx ${settled?.transaction ?? "?"}`);
-console.log(`order status: ${paid.order?.status}`);
+// The paid response is built before settlement finishes, so read the order back.
+const after: any = await fetch(`${PLUG}/orders/${o.id}`).then((r) => r.json());
+console.log(`order status: ${after.status}`);
