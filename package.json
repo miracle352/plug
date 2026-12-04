@@ -14,7 +14,8 @@
     "tag:check": "tsx scripts/check-tag.ts",
     "typecheck": "tsc --noEmit",
     "start": "tsx src/server.ts",
-    "dev": "tsx watch src/server.ts"
+    "dev": "tsx watch src/server.ts",
+    "buy": "tsx scripts/buy.ts"
   },
   "dependencies": {
     "@celo/attribution-tags": "latest",
