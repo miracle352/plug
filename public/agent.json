@@ -4,9 +4,20 @@
   "description": "Buys from card-only websites for people and agents who pay over x402 on Celo, in USD₮ or their local stablecoin. The card stays in Agent Vault; nobody calling Plug ever sees it.",
   "image": "https://raw.githubusercontent.com/miracle352/plug/main/public/plug.png",
   "services": [
-    { "name": "web", "endpoint": "https://github.com/miracle352/plug" }
+    {
+      "name": "web",
+      "endpoint": "https://github.com/miracle352/plug"
+    }
   ],
   "x402Support": true,
   "active": true,
-  "supportedTrust": ["reputation"]
+  "supportedTrust": [
+    "reputation"
+  ],
+  "registrations": [
+    {
+      "agentId": 10240,
+      "agentRegistry": "eip155:42220:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+    }
+  ]
 }
