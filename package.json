@@ -17,11 +17,14 @@
     "dev": "tsx watch src/server.ts",
     "buy": "tsx scripts/buy.ts",
     "x402:check": "tsx scripts/x402-check.ts",
-    "send": "tsx scripts/send.ts"
+    "send": "tsx scripts/send.ts",
+    "mcp": "tsx src/mcp.ts"
   },
   "dependencies": {
+    "@agentvault/playwright": "https://app.agentvault.io/sdk/agentvault-playwright.tgz",
     "@celo/attribution-tags": "latest",
     "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/core": "^2.33.0",
     "@x402/evm": "^2.33.0",
     "@x402/fetch": "^2.33.0",
@@ -29,7 +32,7 @@
     "dotenv": "^16.4.5",
     "hono": "^4.13.23",
     "viem": "^2.45.0",
-    "@agentvault/playwright": "https://app.agentvault.io/sdk/agentvault-playwright.tgz"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
