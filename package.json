@@ -12,7 +12,9 @@
     "wallet:balance": "tsx scripts/balance.ts",
     "agent:register": "tsx scripts/register-agent.ts",
     "tag:check": "tsx scripts/check-tag.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts"
   },
   "dependencies": {
     "@celo/attribution-tags": "latest",

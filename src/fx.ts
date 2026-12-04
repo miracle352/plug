@@ -76,12 +76,13 @@ export type Swap = {
   bought: bigint;
 };
 
-// Sells exactly `sellAmount` of `sell` for `buy` from the agent wallet.
-// Both the approval and the swap go out through the tagged client.
-export async function swap(sell: TokenSymbol, buy: TokenSymbol, sellAmount: bigint): Promise<Swap> {
+// Swaps from the agent wallet, either selling an exact amount ({ sellAmount })
+// or buying an exact amount ({ buyAmount }). Both the approval and the swap go
+// out through the tagged client.
+export async function swap(sell: TokenSymbol, buy: TokenSymbol, side: Side): Promise<Swap> {
   const wallet = agentWallet();
   const taker = wallet.account.address;
-  const req = { ...body(sell, buy, { sellAmount }), taker };
+  const req = { ...body(sell, buy, side), taker };
 
   const send = (extra: object = {}) =>
     fetch(`${API}/rfq/request`, {
