@@ -1,8 +1,16 @@
-import { erc20Abi, formatUnits, type Address } from "viem";
+import { erc20Abi, formatUnits, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { publicClient, agentAddress } from "../src/chain.js";
 import { TOKENS } from "../src/config.js";
 
-const who = (process.argv[2] as Address | undefined) ?? agentAddress();
+// npm run wallet:balance            -> agent wallet
+// npm run wallet:balance buyer      -> the test buyer (BUYER_PRIVATE_KEY)
+// npm run wallet:balance 0xabc...   -> any address
+const arg = process.argv[2];
+const who: Address =
+  arg === "buyer"
+    ? privateKeyToAccount(process.env.BUYER_PRIVATE_KEY as Hex).address
+    : ((arg as Address | undefined) ?? agentAddress());
 
 const celo = await publicClient.getBalance({ address: who });
 console.log(`${who}`);
