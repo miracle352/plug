@@ -1,0 +1,33 @@
+{
+  "name": "plug",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pay any card-only website with x402 on Celo, in your own currency.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "wallet:new": "tsx scripts/new-wallet.ts",
+    "wallet:balance": "tsx scripts/balance.ts",
+    "agent:register": "tsx scripts/register-agent.ts",
+    "tag:check": "tsx scripts/check-tag.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@celo/attribution-tags": "latest",
+    "@hono/node-server": "^2.1.11",
+    "@x402/core": "^2.33.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/hono": "^2.33.0",
+    "dotenv": "^16.4.5",
+    "hono": "^4.13.23",
+    "viem": "^2.45.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
