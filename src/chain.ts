@@ -1,23 +1,16 @@
-import { codeFromRepo, withAttribution } from "@celo/attribution-tags";
+import { withAttribution } from "@celo/attribution-tags";
 import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
-import { ATTRIBUTION_CODE, REPO_SLUG, RPC_URL, agentKey } from "./config.js";
+import { ATTRIBUTION_CODE, RPC_URL, agentKey } from "./config.js";
 
 export const publicClient = createPublicClient({ chain: celo, transport: http(RPC_URL) });
 
-// Loops House derives the attribution code from the GitHub repo slug.
-// A code that doesn't match the repo tags transactions that credit nobody,
-// so refuse to build a sending client until the two agree.
+// The code Loops House issued for this entry. Transactions without it are never
+// credited, so no sending client exists until it is set.
 export function attributionCode(): string {
-  if (!ATTRIBUTION_CODE) {
-    throw new Error(
-      `ATTRIBUTION_CODE is empty. Enroll on Loops House first. For ${REPO_SLUG} it should be ${codeFromRepo(REPO_SLUG)}.`,
-    );
-  }
-  const expected = codeFromRepo(REPO_SLUG);
-  if (ATTRIBUTION_CODE !== expected) {
-    throw new Error(`ATTRIBUTION_CODE ${ATTRIBUTION_CODE} does not match ${REPO_SLUG} (expected ${expected}).`);
+  if (!/^celo_[0-9a-f]{12}$/.test(ATTRIBUTION_CODE)) {
+    throw new Error("ATTRIBUTION_CODE is missing or malformed. Copy it from your Loops House entry.");
   }
   return ATTRIBUTION_CODE;
 }
