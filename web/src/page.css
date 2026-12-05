@@ -791,35 +791,34 @@
 }
 .wordmark {
   position: relative;
-  height: clamp(180px, 30vw, 440px);
-  margin-top: 3rem;
+  display: grid;
+  place-items: center;
+  margin-top: clamp(3rem, 7vw, 5rem);
+  padding-bottom: clamp(1.5rem, 4vw, 3rem);
+  overflow: hidden;
 }
 .wordmark canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  opacity: 0.35;
+  mask-image: radial-gradient(60% 80% at 50% 50%, #000 20%, transparent 75%);
 }
 .wordmark span {
-  position: absolute;
-  left: 50%;
-  bottom: -0.22em;
-  transform: translateX(-50%);
-  font-size: clamp(9rem, 34vw, 30rem);
+  position: relative;
+  font-size: clamp(7.5rem, 27vw, 24rem);
   font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.06em;
+  line-height: 1.12; /* room for the descender of the g */
+  letter-spacing: -0.05em;
+  padding: 0 0.06em 0.06em;
   white-space: nowrap;
-  /* Engraved letters: filled with fine concentric lines, like a banknote numeral. */
+  /* Engraved letters: fine horizontal lines, dense enough to read as solid. */
   color: transparent;
-  background: repeating-radial-gradient(circle at 50% 110%, rgba(231, 228, 216, 0.55) 0 1px, transparent 1.2px 5px);
+  background: repeating-linear-gradient(180deg, rgba(231, 228, 216, 0.92) 0 1.6px, rgba(231, 228, 216, 0.18) 1.6px 3.6px);
   -webkit-background-clip: text;
   background-clip: text;
-  -webkit-text-stroke: 1px rgba(231, 228, 216, 0.25);
-}
-.wordmark canvas {
-  opacity: 0.55;
-  mask-image: radial-gradient(70% 90% at 50% 70%, #000 30%, transparent 75%);
+  -webkit-text-stroke: 1.2px rgba(231, 228, 216, 0.55);
 }
 
 /* ---------- Small screens ---------- */
