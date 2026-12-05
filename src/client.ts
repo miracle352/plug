@@ -50,9 +50,9 @@ export function plugClient(opts: PlugClientOptions) {
     client.register("eip155:*", new ExactEvmScheme(account, { rpcUrl: "https://forno.celo.org" }));
     const payFetch = wrapFetchWithPayment(fetch, client);
 
-    const path = o.pay.currency === "cNGN" ? `/orders/${id}/pay-ngn` : `/orders/${id}/pay`;
+    const path = o.pay.currency === "cNGN" ? `/api/orders/${id}/pay-ngn` : `/api/orders/${id}/pay`;
     const res = await payFetch(`${base}${path}`);
-    if (res.status !== 200) {
+    if (res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("json")) {
       const body: any = await res.json().catch(() => ({}));
       throw new Error(`payment refused (${res.status}): ${body.error ?? "no reason given"}`);
     }
