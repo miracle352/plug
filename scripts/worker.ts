@@ -39,7 +39,8 @@ async function tick() {
     for (const o of waiting) {
       console.log(`worker: ${o.id} ${o.product.url}`);
       await agentVault.start(o);
-      console.log(`worker: ${o.id} done`);
+      const after = await getOrder(o.id);
+      console.log(`worker: ${o.id} ${after?.status}${after?.note ? ` (${after.note})` : ""}`);
     }
   } catch (e) {
     console.error("worker:", (e as Error).message);
