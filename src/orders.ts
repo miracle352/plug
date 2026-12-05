@@ -96,7 +96,16 @@ function redisStore(url: string, token: string): Store {
 
 const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-const store: Store = redisUrl && redisToken ? redisStore(redisUrl, redisToken) : fileStore();
+function missingStore(): Store {
+  const fail = async (): Promise<never> => {
+    throw new Error("Orders can't be saved: this deployment has no database. Add Upstash for Redis in Vercel → Storage, then redeploy.");
+  };
+  return { get: fail, put: fail, all: async () => [] };
+}
+
+// Vercel's disk is read-only, so there the file store is never an option.
+const store: Store =
+  redisUrl && redisToken ? redisStore(redisUrl, redisToken) : process.env.VERCEL ? missingStore() : fileStore();
 
 export function newOrderId() {
   return `ord_${crypto.randomBytes(6).toString("hex")}`;
