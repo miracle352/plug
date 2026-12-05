@@ -94,7 +94,7 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
 
   const app = new Hono().basePath("/api");
 
-  app.get("/health", (c) => c.json({ ok: true, payTo: PAY_TO, agentId: AGENT_ID || null }));
+  app.get("/health", (c) => c.json({ ok: true, payTo: PAY_TO, agentId: AGENT_ID || null, practice: process.env.ALLOW_PRACTICE === "1" }));
 
   app.get("/rates", async (c) => {
     const r = await rates();

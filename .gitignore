@@ -4,3 +4,7 @@ node_modules
 !.env.example
 *.log
 data/
+web/node_modules
+web/dist
+.vercel
+*.tsbuildinfo
