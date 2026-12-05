@@ -18,7 +18,7 @@ export function plugClient(opts: PlugClientOptions) {
   const account = privateKeyToAccount(opts.buyerKey);
 
   async function quote(url: string, currency: string, email: string) {
-    const res = await fetch(`${base}/orders`, {
+    const res = await fetch(`${base}/api/orders`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url, currency, email, agentId: opts.agentId }),
@@ -29,7 +29,7 @@ export function plugClient(opts: PlugClientOptions) {
   }
 
   async function order(id: string) {
-    const res = await fetch(`${base}/orders/${id}`);
+    const res = await fetch(`${base}/api/orders/${id}`);
     const body: any = await res.json();
     if (!res.ok) throw new Error(body.error ?? `lookup failed: ${res.status}`);
     return body;

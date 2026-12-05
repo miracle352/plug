@@ -102,7 +102,7 @@ async function run(order: Order) {
     if (outcome.startsWith("CHALLENGE")) {
       // A 3-D Secure or OTP step: hand the live page to the card owner.
       L("challenge, handing over to the card owner");
-      updateOrder(order.id, { note: "waiting for the card owner to approve a bank check" });
+      await updateOrder(order.id, { note: "waiting for the card owner to approve a bank check" });
       await page.requestChallengeHandoff();
       outcome = await classifyOutcome(page, 60_000);
     }
@@ -123,9 +123,9 @@ async function run(order: Order) {
 export const agentVault: CheckoutDriver = {
   name: "agentvault",
   async start(order) {
-    updateOrder(order.id, { status: "checking_out", note: "Agent Vault is placing the order" });
+    await updateOrder(order.id, { status: "checking_out", note: "Agent Vault is placing the order" });
     try {
-      await run(getOrder(order.id)!);
+      await run((await getOrder(order.id))!);
     } catch (e: any) {
       const code = e?.code as string | undefined;
       if (code && REFUSED_BEFORE_CHARGE.has(code)) {
@@ -133,7 +133,7 @@ export const agentVault: CheckoutDriver = {
         await settleRefused(order.id, `Agent Vault refused: ${code}`);
         return;
       }
-      updateOrder(order.id, { status: "failed", note: `${code ?? "error"}: ${String(e?.message ?? e).slice(0, 300)}` });
+      await updateOrder(order.id, { status: "failed", note: `${code ?? "error"}: ${String(e?.message ?? e).slice(0, 300)}` });
     }
   },
 };

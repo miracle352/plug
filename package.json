@@ -25,6 +25,7 @@
     "@celo/attribution-tags": "latest",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vercel/functions": "^3.12.1",
     "@x402/core": "^2.33.0",
     "@x402/evm": "^2.33.0",
     "@x402/fetch": "^2.33.0",

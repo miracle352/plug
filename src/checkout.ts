@@ -12,7 +12,7 @@ export type CheckoutDriver = {
 const manual: CheckoutDriver = {
   name: "manual",
   async start(order) {
-    updateOrder(order.id, { status: "checking_out", note: "waiting for the operator" });
+    await updateOrder(order.id, { status: "checking_out", note: "waiting for the operator" });
     console.log(`[checkout] ${order.id} paid, waiting for the operator: ${order.product.url}`);
   },
 };

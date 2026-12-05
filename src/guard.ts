@@ -58,10 +58,10 @@ export async function agentExists(agentId: string) {
   return (await agentAddresses(agentId)).length > 0;
 }
 
-function spentBy(payer: Address, since: number) {
+async function spentBy(payer: Address, since: number) {
   let usd = 0;
   let orders = 0;
-  for (const o of listOrders()) {
+  for (const o of await listOrders()) {
     if (o.buyer.payer?.toLowerCase() !== payer.toLowerCase()) continue;
     orders++;
     if (SPENT_STATUSES.has(o.status) && Date.parse(o.createdAt) >= since) usd += o.pay.usdEquivalent;
@@ -81,7 +81,7 @@ export async function checkPayment(order: Order, header: string): Promise<{ paye
     }
   }
 
-  const { usd, orders } = spentBy(payer, Date.now() - 30 * 24 * 3600 * 1000);
+  const { usd, orders } = await spentBy(payer, Date.now() - 30 * 24 * 3600 * 1000);
   if (orders === 0 && order.pay.usdEquivalent > FIRST_ORDER_MAX_USD) {
     return { status: 403, error: `a wallet's first order is capped at $${FIRST_ORDER_MAX_USD}` };
   }

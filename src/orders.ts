@@ -3,8 +3,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import type { PayCurrency } from "./quote.js";
 
-// A small JSON file store. Plenty for a hackathon's worth of orders, and the
-// file doubles as an audit log judges can read.
+// Order storage. Locally a JSON file (doubles as an audit log); on Vercel,
+// Upstash Redis through its REST API, picked up from the env vars the Vercel
+// integration sets. Same interface either way.
 
 export type OrderStatus =
   | "quoted" // price fixed, waiting for the x402 payment
@@ -32,52 +33,96 @@ export type Order = {
   note?: string;
 };
 
-const FILE = path.resolve(process.env.ORDERS_FILE ?? "data/orders.json");
+type Store = {
+  get(id: string): Promise<Order | undefined>;
+  put(o: Order): Promise<void>;
+  all(): Promise<Order[]>;
+};
 
-function load(): Record<string, Order> {
-  try {
-    return JSON.parse(fs.readFileSync(FILE, "utf8"));
-  } catch {
-    return {};
-  }
+function fileStore(): Store {
+  const FILE = path.resolve(process.env.ORDERS_FILE ?? "data/orders.json");
+  const load = (): Record<string, Order> => {
+    try {
+      return JSON.parse(fs.readFileSync(FILE, "utf8"));
+    } catch {
+      return {};
+    }
+  };
+  return {
+    async get(id) {
+      return load()[id];
+    },
+    async put(o) {
+      const all = load();
+      all[o.id] = o;
+      fs.mkdirSync(path.dirname(FILE), { recursive: true });
+      fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(all, null, 2));
+      fs.renameSync(`${FILE}.tmp`, FILE);
+    },
+    async all() {
+      return Object.values(load());
+    },
+  };
 }
 
-function save(all: Record<string, Order>) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(all, null, 2));
-  fs.renameSync(tmp, FILE);
+function redisStore(url: string, token: string): Store {
+  const KEY = "plug:orders";
+  const cmd = async (...args: string[]) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    const body: any = await res.json();
+    if (!res.ok || body.error) throw new Error(`redis: ${body.error ?? res.status}`);
+    return body.result;
+  };
+  return {
+    async get(id) {
+      const v = await cmd("HGET", KEY, id);
+      return v ? (JSON.parse(v) as Order) : undefined;
+    },
+    async put(o) {
+      await cmd("HSET", KEY, o.id, JSON.stringify(o));
+    },
+    async all() {
+      const flat: string[] = (await cmd("HGETALL", KEY)) ?? [];
+      const out: Order[] = [];
+      for (let i = 1; i < flat.length; i += 2) out.push(JSON.parse(flat[i]));
+      return out;
+    },
+  };
 }
+
+const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+const store: Store = redisUrl && redisToken ? redisStore(redisUrl, redisToken) : fileStore();
 
 export function newOrderId() {
   return `ord_${crypto.randomBytes(6).toString("hex")}`;
 }
 
-export function createOrder(o: Omit<Order, "createdAt" | "updatedAt" | "txs">): Order {
-  const all = load();
+export async function createOrder(o: Omit<Order, "createdAt" | "updatedAt" | "txs">): Promise<Order> {
   const now = new Date().toISOString();
   const order: Order = { ...o, createdAt: now, updatedAt: now, txs: [] };
-  all[order.id] = order;
-  save(all);
+  await store.put(order);
   return order;
 }
 
-export function getOrder(id: string): Order | undefined {
-  return load()[id];
+export function getOrder(id: string) {
+  return store.get(id);
 }
 
-export function updateOrder(id: string, patch: Partial<Order> & { addTx?: { label: string; hash: string } }): Order {
-  const all = load();
-  const cur = all[id];
+export async function updateOrder(id: string, patch: Partial<Order> & { addTx?: { label: string; hash: string } }): Promise<Order> {
+  const cur = await store.get(id);
   if (!cur) throw new Error(`unknown order ${id}`);
   const { addTx, ...rest } = patch;
   const next: Order = { ...cur, ...rest, updatedAt: new Date().toISOString() };
   if (addTx) next.txs = [...cur.txs, addTx];
-  all[id] = next;
-  save(all);
+  await store.put(next);
   return next;
 }
 
-export function listOrders(): Order[] {
-  return Object.values(load()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+export async function listOrders(): Promise<Order[]> {
+  return (await store.all()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
