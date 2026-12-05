@@ -90,6 +90,18 @@ async function run(order: Order) {
 
     if (isDemo) {
       await fillDemo(page, cat, total);
+      // The practice page answers "Order placed!" and echoes what its server
+      // received, card truncated to the last 4: proof the proxy, not Plug,
+      // supplied the card.
+      const placed = await page.waitForSelector("text=Order placed!", { timeout: 30_000 }).then(() => true).catch(() => false);
+      if (!placed) {
+        return updateOrder(order.id, { status: "failed", note: "the practice checkout didn't confirm the order" });
+      }
+      const text: string = await page.evaluate(() => document.querySelector("main")?.textContent ?? "").catch(() => "");
+      const last4 = text.match(/Card \(last 4\)\s*\*+(\d{4})/)?.[1];
+      L(`practice store confirmed, card ****${last4 ?? "?"}`);
+      await page.recordOutcome({ orderTotal: `$${total.toFixed(2)}` }).catch(() => {});
+      return settleFulfilled(order.id, total, `Agent Vault practice checkout: store received card ****${last4 ?? "?"}`);
     } else {
       if (platform === "shopify") L(await addToCartShopify(page, url, L));
       const signals = await classifyCheckoutSignals(page).catch(() => null);
@@ -108,9 +120,9 @@ async function run(order: Order) {
     }
     L(`outcome ${outcome}`);
 
-    if (outcome === "SUCCESS" || (isDemo && outcome === "AMBIGUOUS")) {
+    if (outcome === "SUCCESS") {
       await page.recordOutcome({ orderTotal: `$${total.toFixed(2)}` }).catch(() => {});
-      return settleFulfilled(order.id, total, isDemo ? "Agent Vault practice checkout" : `order placed on ${new URL(url).host}`);
+      return settleFulfilled(order.id, total, `order placed on ${new URL(url).host}`);
     }
     if (outcome === "DECLINED") return settleRefused(order.id, "the store declined the card");
     // Unclear whether the store took the money: don't refund blind.

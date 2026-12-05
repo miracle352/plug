@@ -57,7 +57,7 @@ export async function settleFulfilled(id: string, chargedUsd: number, confirmati
     const hash = await transfer(order, payer, left, `refund of unused buffer to buyer`);
     await updateOrder(id, { refund: { amount: left.toString(), hash } });
   }
-  return updateOrder(id, { status: "fulfilled", chargedUsd, confirmation });
+  return updateOrder(id, { status: "fulfilled", chargedUsd, confirmation, note: undefined });
 }
 
 export async function settleRefused(id: string, reason: string) {

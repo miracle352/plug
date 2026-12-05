@@ -23,7 +23,7 @@ if (!process.env.SELF_AGENT_PAY_API_KEY) throw new Error("Add SELF_AGENT_PAY_API
 for (const id of process.argv.slice(2)) {
   const o = await getOrder(id);
   if (!o) console.log(`worker: no order ${id}`);
-  else if (o.status === "failed" || o.status === "checking_out") {
+  else if (o.status === "failed" || o.status === "checking_out" || (o.status === "fulfilled" && process.env.RECHECK === "1")) {
     await updateOrder(id, { status: "checking_out", note: "waiting for the operator" });
     console.log(`worker: ${id} queued again`);
   } else console.log(`worker: ${id} is ${o.status}, leaving it`);
