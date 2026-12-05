@@ -18,8 +18,7 @@
     "buy": "tsx scripts/buy.ts",
     "x402:check": "tsx scripts/x402-check.ts",
     "send": "tsx scripts/send.ts",
-    "mcp": "tsx src/mcp.ts",
-    "build:web": "cd web && npm ci && npm run build"
+    "mcp": "tsx src/mcp.ts"
   },
   "dependencies": {
     "@agentvault/playwright": "https://app.agentvault.io/sdk/agentvault-playwright.tgz",
