@@ -88,7 +88,22 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
   let handedOff = false;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 2500));
-    const log = (await page.networkLog().catch(() => [])) as { method: string; host: string; path: string | null; status: number | "failed" }[];
+    // networkLog() can answer undefined when the proxy doesn't keep one.
+    const log = ((await page.networkLog().catch(() => undefined)) ?? []) as { method: string; host: string; path: string | null; status: number | "failed" }[];
+    if (log.length === 0 && Date.now() > deadline - 45_000) {
+      // No network log to read: ask Agent Vault's own outcome check instead.
+      const outcome = await classifyOutcome(page, 15_000).catch(() => "AMBIGUOUS");
+      L(`outcome ${outcome}`);
+      if (outcome === "SUCCESS") {
+        await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
+        return settleFulfilled(order.id, 0, `Gumroad order placed for ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}; the download link goes to that inbox`);
+      }
+      if (outcome === "DECLINED") return settleRefused(order.id, "Gumroad didn't accept the order");
+      return updateOrder(order.id, {
+        status: "failed",
+        note: "Gumroad didn't show a clear confirmation; check the buyer's inbox for the download email",
+      });
+    }
     const hit = log.find((n) => n.method === "POST" && /gumroad\.com$/.test(n.host) && /\/(orders|purchases)/.test(n.path ?? ""));
     if (hit && typeof hit.status === "number" && hit.status >= 200 && hit.status < 300) {
       L(`Gumroad accepted the order (${hit.method} ${hit.path} ${hit.status})`);
