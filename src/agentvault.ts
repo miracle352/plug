@@ -84,15 +84,23 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
   L("filled the buyer's email");
   await page.click('button:has-text("Get")');
   L("clicked Get");
-  // Gumroad's thank-you page links to the content ("View content", /d/…).
-  const shown = await page
-    .waitForSelector('a[href*="gumroad.com/d/"], a[href^="/d/"]', { state: "visible", timeout: 25_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (shown) {
-    L("Gumroad showed the download page");
-    await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
-    return settleFulfilled(order.id, 0, `Gumroad order placed for ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}; the download link goes to that inbox`);
+  // Gumroad's thank-you page: read its accessibility tree (headings, link
+  // names) for Gumroad's own wording. The SDK can't read page text otherwise.
+  const DONE = /purchase was successful|thanks for your purchase|view content/i;
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const tree: string = await page.snapshot({ depth: 14 }).catch(() => "");
+    const said = tree.match(DONE)?.[0];
+    if (said) {
+      L(`Gumroad's page says "${said}"`);
+      await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
+      return settleFulfilled(order.id, 0, `Gumroad confirmed the order ("${said}"); the download goes to ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}`);
+    }
+    const seen = await page.observe().catch(() => null);
+    if (seen?.errorText?.length) {
+      L(`Gumroad showed an error: ${[].concat(seen.errorText).join(" ")}`);
+      return settleRefused(order.id, `Gumroad didn't accept the order: ${[].concat(seen.errorText).join(" ").slice(0, 120)}`);
+    }
   }
   const deadline = Date.now() + 60_000;
   let handedOff = false;
