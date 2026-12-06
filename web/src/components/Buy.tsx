@@ -14,16 +14,6 @@ const DONE_COPY: Record<string, string> = {
   failed: "Something needs a human look. Nothing is lost: every transaction is listed below.",
 };
 
-function Microprint() {
-  // Banknote-style microprint along the document edge.
-  const line = "NO CARD NUMBER SHOWN · PAID OVER x402 ON CELO · ".repeat(12);
-  return (
-    <div className="microprint" aria-hidden>
-      <span>{line}</span>
-    </div>
-  );
-}
-
 function Row({ k, v, big }: { k: string; v: React.ReactNode; big?: boolean }) {
   return (
     <div className={`doc-row${big ? " big" : ""}`}>
@@ -117,8 +107,8 @@ export function Buy({ rates }: { rates: Partial<Record<CurrencyCode, number>> })
       <div className="wrap">
         <div className="section-head">
           <h2 className="h2">
-            Paste a link.
-            <span className="second">Pay in what you hold.</span>
+            Paste a link
+            <span className="second">Pay in what you hold</span>
           </h2>
           <p>
             Any product page on Shopify, Stripe, Gumroad, WooCommerce or Lemon Squeezy. Plug reads the price off the page, quotes it in your
@@ -128,7 +118,6 @@ export function Buy({ rates }: { rates: Partial<Record<CurrencyCode, number>> })
 
         <div className="doc">
           <canvas className="doc-rosette" ref={border} aria-hidden />
-          <Microprint />
 
           {phase === "idle" || phase === "quoting" ? (
             <form className="doc-form" onSubmit={onQuote}>

@@ -110,8 +110,7 @@ canvas {
 .h2 .second {
   display: block;
   text-wrap: balance;
-  color: var(--mute);
-  font-style: italic;
+  color: #a3aca6;
   font-weight: 400;
 }
 
@@ -155,13 +154,13 @@ canvas {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn:hover {
   border-color: var(--paper);
 }
-.btn:active {
-  transform: translateY(1px);
+.btn:active:not([disabled]) {
+  transform: scale(0.98);
 }
 .btn.primary {
   background: var(--signal);
@@ -171,9 +170,17 @@ canvas {
 .btn.primary:hover {
   background: #f2f548;
 }
-.btn[disabled] {
-  opacity: 0.45;
+.btn[disabled],
+.btn.primary[disabled] {
+  background: rgba(231, 228, 216, 0.06);
+  border-color: rgba(231, 228, 216, 0.08);
+  color: var(--mute);
   cursor: not-allowed;
+}
+.btn-lg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 1rem;
 }
 
 /* Nav */

@@ -55,8 +55,8 @@ export function Agents() {
       <div className="wrap agents-grid">
         <div className="agents-copy">
           <h2 className="h2">
-            Your agent can't hold a card.
-            <span className="second">It can hold a wallet.</span>
+            Your agent can't hold a card
+            <span className="second">It can hold a wallet</span>
           </h2>
           <p className="lead">
             Plug gives any MCP agent three tools: price a link, pay for it over x402, and follow the order. If the agent has an

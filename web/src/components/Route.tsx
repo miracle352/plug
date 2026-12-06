@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { explorerTx, type Order } from "../api";
 
 // The path an order takes. Idle, it explains the system; during an order each
@@ -61,11 +62,21 @@ function stops(o: Order | null): Stop[] {
 
 export function Route({ order }: { order: Order | null }) {
   const list = stops(order);
+  // Run the route once when it first scrolls into view.
+  const ref = useRef<HTMLOListElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
   const progress = list.filter((s) => s.state === "done" || s.state === "skipped").length / (list.length - 1);
   return (
-    <ol className={`route${order ? " live" : ""}`} style={{ ["--progress" as any]: Math.min(1, progress) }}>
+    <ol ref={ref} className={`route${order ? " live" : ""}${seen ? " seen" : ""}`} style={{ ["--progress" as any]: Math.min(1, progress) }}>
       {list.map((s, i) => (
-        <li key={s.key} className={`stop ${s.state}`}>
+        <li key={s.key} className={`stop ${s.state}`} style={{ ["--i" as any]: i }}>
           <span className="stop-n mono">{i + 1}</span>
           <span className="stop-dot" aria-hidden />
           <h3 className="stop-title">{s.title}</h3>

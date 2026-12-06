@@ -39,8 +39,8 @@ export function Ledger() {
       <div className="wrap">
         <div className="section-head">
           <h2 className="h2">
-            Every order,
-            <span className="second">on the record.</span>
+            Every order
+            <span className="second">on the record</span>
           </h2>
           <p>Real purchases through Plug, newest first, with the transactions behind each one. Buyers' details stay private.</p>
         </div>

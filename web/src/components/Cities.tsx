@@ -56,8 +56,8 @@ export function Cities({ rates }: { rates: Partial<Record<CurrencyCode, number>>
       <div className="wrap">
         <div className="section-head">
           <h2 className="h2">
-            Good money,
-            <span className="second">declined at the border.</span>
+            Good money
+            <span className="second">declined at the border</span>
           </h2>
           <p>
             Millions of people hold cards that work at home and fail at a foreign checkout, or face limits and extra charges when

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { explorerTx, getOrder, PRACTICE_URL, type Order } from "../api";
 import { go } from "../nav";
+import { PracticeCheckout, type CheckoutState } from "./PracticeCheckout";
 
 // One order, live: what was bought, what was paid, and each step as it
 // happens, with its transaction. Shareable at /o/<id>.
@@ -52,10 +53,10 @@ function steps(o: Order): Step[] {
 }
 
 function headline(o: Order) {
-  if (o.status === "fulfilled") return "Bought.";
-  if (o.status === "refunded") return "Refunded.";
-  if (o.status === "failed") return "Under review.";
-  if (o.status === "quoted") return "Waiting for payment.";
+  if (o.status === "fulfilled") return "Bought";
+  if (o.status === "refunded") return "Refunded";
+  if (o.status === "failed") return "Under review";
+  if (o.status === "quoted") return "Waiting for payment";
   return "Buying it now…";
 }
 
@@ -92,7 +93,7 @@ export function Receipt({ id }: { id: string }) {
     return (
       <section className="section receipt">
         <div className="wrap">
-          <h1 className="h2">No order with that id.</h1>
+          <h1 className="h2">No order with that id</h1>
           <p>
             Check the link, or <a href="/">start a new one</a>.
           </p>
@@ -166,6 +167,12 @@ export function Receipt({ id }: { id: string }) {
           </div>
         </div>
 
+        <div className="receipt-side">
+        {practice && (
+          <figure className="receipt-store">
+            <PracticeCheckout state={storeState(order)} />
+          </figure>
+        )}
         <ol className="receipt-steps" aria-live="polite">
           {steps(order).map((s) => (
             <li key={s.title} className={`rstep ${s.state}`}>
@@ -196,7 +203,17 @@ export function Receipt({ id }: { id: string }) {
             </li>
           )}
         </ol>
+        </div>
       </div>
     </section>
   );
+}
+
+// The practice store window follows the order: empty until paid, filling
+// while Agent Vault works, placed once the store confirmed.
+function storeState(o: Order): CheckoutState {
+  if (o.status === "fulfilled") return "placed";
+  if (o.status === "refunded" || o.status === "failed") return "declined";
+  if (o.status === "checking_out" && o.note !== "waiting for the operator") return "filling";
+  return "waiting";
 }
