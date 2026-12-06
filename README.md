@@ -63,7 +63,7 @@ Feedback for Self, noted here for anyone building on it.
 
 - **Users.** Two wallets so far: mine, and Ibukun's. Ibukun claimed 0.05 USD₮ from the hackathon faucet; nothing in that wallet came from mine.
 - **Confirming Gumroad orders.** On the Gumroad orders above, Plug couldn't read the thank-you page (see finding 5), so I confirmed them from the store's email with `npm run complete`. Plug now reads Gumroad's thank-you page through `snapshot()`.
-- **Where checkouts run.** Vercel can't run a browser, so the site queues paid orders and a worker places them: GitHub Actions, woken by each paid order ([.github/workflows/checkout.yml](.github/workflows/checkout.yml)), or `npm run worker` on my machine. Several workers can run at once; each claims an order before placing it.
+- **Where checkouts run.** Vercel can't run a browser, so the site queues paid orders and a worker places them. GitHub Actions, woken by each paid order ([.github/workflows/checkout.yml](.github/workflows/checkout.yml)), places practice-store orders around the clock. Real stores show a CAPTCHA to data-centre machines (Gumroad did, and Agent Vault couldn't hand it to me because the page wasn't an authorized destination), so their orders wait for `npm run worker` on my home connection. Plug never tries to get past a CAPTCHA. Several workers can run at once; each claims an order before placing it.
 - **Stores' terms.** Some stores forbid automated buying (Booking.com does). Plug should keep a list of stores that allow it and refuse the rest; it doesn't yet.
 - **The card.** In this hackathon the card belongs to me, the operator, kept in Agent Vault with low limits. A real version needs a card issuer behind it.
 

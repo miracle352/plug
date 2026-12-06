@@ -53,7 +53,16 @@ async function tick() {
   if (busy) return;
   busy = true;
   try {
-    const waiting = (await listOrders()).filter((o) => o.status === "checking_out" && o.note === "waiting for the operator");
+    // WORKER_ONLY=practice: a worker in a data centre (GitHub Actions) gets
+    // CAPTCHAs on real stores, so it takes only Agent Vault's practice store
+    // and leaves the rest queued for a worker on a home connection.
+    const onlyPractice = process.env.WORKER_ONLY === "practice";
+    const waiting = (await listOrders()).filter(
+      (o) =>
+        o.status === "checking_out" &&
+        o.note === "waiting for the operator" &&
+        (!onlyPractice || o.product.url.includes("agentvault.io/demo-checkout")),
+    );
     for (const o of waiting) {
       if (!(await claim(o.id))) {
         console.log(`worker: ${o.id} taken by another worker`);

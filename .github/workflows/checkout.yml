@@ -45,3 +45,6 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           ATTRIBUTION_CODE: celo_84d15668357b
           AGENT_ID: "10240"
+          # Real stores CAPTCHA data-centre machines; those orders wait for
+          # the worker on a home connection.
+          WORKER_ONLY: practice
