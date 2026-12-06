@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount, useSwitchChain, useWalletClient } from "wagmi";
-import { createQuote, CURRENCIES, getOrder, payOrder, type CurrencyCode, type Order, type Quote } from "../api";
+import { createQuote, CURRENCIES, getOrder, pay, type CurrencyCode, type Order, type Quote } from "../api";
 import { animateCanvas, BORDER_BANDS, drawRosette } from "../guilloche";
 import { projectId, useWalletModal } from "../wallet";
 import { Route } from "./Route";
@@ -91,7 +91,7 @@ export function Buy({ rates }: { rates: Partial<Record<CurrencyCode, number>> })
     try {
       setPhase("paying");
       if (chainId !== 42220) await switchChainAsync({ chainId: 42220 });
-      const res = await payOrder(quote, wallet);
+      const res = await pay(quote, wallet);
       setOrder(res.order);
       setPhase("tracking");
       getOrder(quote.order.id).then(setOrder).catch(() => {});

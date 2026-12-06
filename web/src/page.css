@@ -988,10 +988,36 @@
   color: var(--paper);
 }
 .try-faucet {
+  margin-top: 1.1rem;
+  font-size: 0.93rem;
+}
+.try-faucet summary {
+  cursor: pointer;
+  color: var(--mute);
+  text-decoration: underline;
+  text-decoration-color: var(--engraving);
+  text-underline-offset: 4px;
+}
+.try-faucet summary:hover {
+  color: var(--paper);
+}
+.try-faucet[open] summary {
+  margin-bottom: 0.7rem;
+}
+.try-faucet-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   align-items: center;
+}
+.try-alt {
+  margin-top: 0.9rem !important;
+  font-size: 0.93rem;
+}
+.try-alt a {
+  color: var(--paper);
+  text-underline-offset: 4px;
+  text-decoration-color: var(--signal);
 }
 .try-faucet .code {
   appearance: none;

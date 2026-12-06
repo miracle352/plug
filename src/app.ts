@@ -2,12 +2,12 @@ import { decodePaymentResponseHeader, HTTPFacilitatorClient } from "@x402/core/h
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
 import { Hono, type Context } from "hono";
-import { formatUnits } from "viem";
-import { agentAddress } from "./chain.js";
+import { erc20Abi, formatUnits, parseEventLogs } from "viem";
+import { agentAddress, attributionCode, publicClient } from "./chain.js";
 import { AGENT_ID, TOKENS } from "./config.js";
 import { driver } from "./checkout.js";
 import { preview } from "./fx.js";
-import { agentExists, checkPayment } from "./guard.js";
+import { agentExists, checkPayer, checkPayment } from "./guard.js";
 import { createOrder, getOrder, listOrders, newOrderId, updateOrder, type Order } from "./orders.js";
 import { readProduct } from "./price.js";
 import { LOCAL, PAY_CURRENCIES, quote, type PayCurrency } from "./quote.js";
@@ -94,7 +94,9 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
 
   const app = new Hono().basePath("/api");
 
-  app.get("/health", (c) => c.json({ ok: true, payTo: PAY_TO, agentId: AGENT_ID || null, practice: process.env.ALLOW_PRACTICE === "1" }));
+  app.get("/health", (c) =>
+    c.json({ ok: true, payTo: PAY_TO, agentId: AGENT_ID || null, practice: process.env.ALLOW_PRACTICE === "1", attribution: attributionCode() }),
+  );
 
   app.get("/rates", async (c) => {
     const r = await rates();
@@ -201,6 +203,54 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
         .catch((e) => updateOrder(id, { status: "failed", note: String(e?.message ?? e) })),
     );
   };
+
+  // For wallets that can't sign an x402 authorization (some mobile wallets):
+  // the buyer sends one plain, tagged token transfer to Plug and posts its
+  // hash here. The transfer is checked onchain before the order moves.
+  const usedHashes = new Set<string>();
+  app.post("/orders/:id/pay-tx", async (c) => {
+    const id = c.req.param("id");
+    const order = await getOrder(id);
+    if (!order) return c.json({ error: "No order with that id." }, 404);
+    if (order.status !== "quoted") return c.json({ error: `This order is already ${order.status}.` }, 409);
+    const { hash } = (await c.req.json().catch(() => ({}))) as { hash?: string };
+    if (!hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return c.json({ error: "Send the transaction hash." }, 400);
+    const key = hash.toLowerCase();
+    if (usedHashes.has(key) || (await listOrders()).some((o) => o.txs.some((t) => t.hash.toLowerCase() === key))) {
+      return c.json({ error: "That transaction already paid for an order." }, 409);
+    }
+    usedHashes.add(key);
+    try {
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}`, timeout: 60_000 });
+      if (receipt.status !== "success") return c.json({ error: "That transaction failed onchain." }, 400);
+      const token = TOKENS[order.pay.currency].address.toLowerCase();
+      const logs = parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs });
+      const hit = logs.find(
+        (l) => l.address.toLowerCase() === token && l.args.to.toLowerCase() === PAY_TO.toLowerCase() && l.args.value >= BigInt(order.pay.amount),
+      );
+      if (!hit) return c.json({ error: `That transaction doesn't send ${order.pay.display} to Plug.` }, 400);
+      const block = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
+      if (Number(block.timestamp) * 1000 > Date.parse(order.expiresAt) + 5 * 60_000) {
+        return c.json({ error: "That payment arrived after the price expired. Write to us for a refund." }, 410);
+      }
+      const verdict = await checkPayer(order, hit.args.from);
+      if ("error" in verdict) return c.json({ error: verdict.error }, verdict.status);
+      const paid = await updateOrder(id, {
+        status: "paid",
+        buyer: { ...order.buyer, payer: hit.args.from },
+        addTx: { label: `transfer payment (${order.pay.display})`, hash },
+      });
+      background(
+        driver()
+          .then((d) => d.start(paid))
+          .catch((e) => updateOrder(id, { status: "failed", note: String(e?.message ?? e) })),
+      );
+      return c.json({ ok: true, order: publicView(paid) });
+    } catch (e) {
+      usedHashes.delete(key);
+      return c.json({ error: `Couldn't confirm that transaction yet: ${(e as Error).message}` }, 502);
+    }
+  });
 
   app.use("/orders/:id/pay", payGate);
   app.use("/orders/:id/pay-ngn", payGate);

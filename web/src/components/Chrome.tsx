@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { animateCanvas, drawRosette } from "../guilloche";
-import { projectId, useWalletModal } from "../wallet";
+import { isMiniPay, projectId, useWalletModal } from "../wallet";
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
@@ -31,9 +31,14 @@ export function Nav() {
           <a href="/#agents">For agents</a>
           <a href="/#ledger">Orders</a>
         </div>
+        {/* Inside MiniPay the wallet is already connected: show it, no button. */}
+        {isMiniPay ? (
+          address && <span className="mono nav-addr">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span>
+        ) : (
         <button className="btn" onClick={() => open()} disabled={!projectId}>
           {isConnected && address ? <span className="mono">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span> : "Connect wallet"}
         </button>
+        )}
       </div>
     </nav>
   );

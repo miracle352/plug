@@ -72,7 +72,12 @@ async function spentBy(payer: Address, since: number) {
 export async function checkPayment(order: Order, header: string): Promise<{ payer: Address } | Refusal> {
   const payer = payerOf(header);
   if (!payer) return { status: 403, error: "couldn't read the paying wallet from the payment" };
+  return checkPayer(order, payer);
+}
 
+// The same rules for any way of paying: agent orders come from the agent,
+// and per-wallet limits.
+export async function checkPayer(order: Order, payer: Address): Promise<{ payer: Address } | Refusal> {
   if (order.buyer.agentId) {
     const allowed = await agentAddresses(order.buyer.agentId);
     if (!allowed.length) return { status: 403, error: `agent ${order.buyer.agentId} is not registered on ERC-8004` };

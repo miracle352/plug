@@ -1,6 +1,7 @@
 import { ExactEvmScheme, type ClientEvmSigner } from "@x402/evm";
 import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
-import { createPublicClient, erc20Abi, http, type WalletClient } from "viem";
+import { toDataSuffix } from "@celo/attribution-tags";
+import { createPublicClient, encodeFunctionData, erc20Abi, http, type WalletClient } from "viem";
 import { celo } from "viem/chains";
 
 // Talking to the Plug API, and paying an order over x402 from the visitor's
@@ -116,6 +117,43 @@ export async function payOrder(q: Quote, wallet: WalletClient) {
   const payFetch = wrapFetchWithPayment(fetch, client);
   const res = await payFetch(q.pay);
   return json<{ ok: boolean; order: Order }>(res);
+}
+
+// Fallback for wallets that can't sign an x402 authorization (eth_signTypedData):
+// one plain token transfer to Plug, tagged with this project's attribution
+// code, then Plug checks it onchain.
+let health: Promise<{ payTo: `0x${string}`; attribution: string }> | null = null;
+const getHealth = () => (health ??= fetch("/api/health").then((r) => r.json()));
+
+export async function payByTransfer(q: Quote, wallet: WalletClient) {
+  const { payTo, attribution } = await getHealth();
+  const call = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [payTo, BigInt(q.order.pay.amount)] });
+  const suffix = attribution ? toDataSuffix(attribution).slice(2) : "";
+  const hash = await wallet.sendTransaction({
+    account: wallet.account!,
+    chain: celo,
+    to: TOKEN[q.order.pay.currency],
+    data: `${call}${suffix}` as `0x${string}`,
+  });
+  const res = await fetch(`/api/orders/${q.order.id}/pay-tx`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ hash }),
+  });
+  return json<{ ok: boolean; order: Order }>(res);
+}
+
+const cantSign = (e: any) =>
+  /not supported|unsupported|method not found|does not exist|-32601|4200|signTypedData/i.test(String(e?.shortMessage ?? e?.message ?? e) + String(e?.code ?? ""));
+
+// x402 first; a plain transfer only when the wallet can't sign the authorization.
+export async function pay(q: Quote, wallet: WalletClient) {
+  try {
+    return await payOrder(q, wallet);
+  } catch (e) {
+    if (cantSign(e)) return payByTransfer(q, wallet);
+    throw e;
+  }
 }
 
 export const explorerTx = (hash: string) => `https://celoscan.io/tx/${hash}`;

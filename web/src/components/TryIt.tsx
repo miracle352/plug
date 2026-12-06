@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAccount, useSwitchChain, useWalletClient } from "wagmi";
-import { createQuote, dollarBalances, payOrder, PRACTICE_URL, SAMPLE_ORDER } from "../api";
+import { createQuote, dollarBalances, pay, PRACTICE_URL, SAMPLE_ORDER } from "../api";
 import { go, receiptPath } from "../nav";
 import { isMiniPay, projectId, useGoogleSignIn, useWalletModal } from "../wallet";
 
@@ -9,6 +9,9 @@ import { isMiniPay, projectId, useGoogleSignIn, useWalletModal } from "../wallet
 // Agent Vault types a test card, so nothing is charged on any card.
 
 const FAUCET = "https://app.faucetdrops.io";
+// MiniPay tops up from local cards, banks and mobile money.
+const MINIPAY_ADD_CASH = "https://link.minipay.xyz/add_cash?tokens=USDT,USDC";
+const openInMiniPay = () => `https://link.minipay.xyz/browse?url=${encodeURIComponent(`${location.origin}/#try`)}`;
 const FAUCET_CODE = "QXO4ND";
 const NEED = 0.1;
 
@@ -49,7 +52,7 @@ export function TryIt() {
       if (chainId !== 42220) await switchChainAsync({ chainId: 42220 });
       const q = await createQuote(PRACTICE_URL, coin);
       setBusy("signing");
-      await payOrder(q, wallet);
+      await pay(q, wallet);
       go(receiptPath(q.order.id));
     } catch (err: any) {
       const msg = String(err?.shortMessage ?? err?.message ?? err);
@@ -121,6 +124,11 @@ export function TryIt() {
                       </button>
                     </div>
                   )}
+                  {!isMiniPay && (
+                    <p className="try-alt">
+                      Have MiniPay? <a href={openInMiniPay()}>Open Plug there</a> and skip this step.
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -140,18 +148,38 @@ export function TryIt() {
                 </p>
               ) : (
                 <>
-                  <p>
-                    You have {(bal.USDT + bal.USDC).toFixed(2)}. Claim free test dollars from the hackathon faucet with this code, sent
-                    to <span className="mono">{address && short(address)}</span>. This page notices when they arrive.
-                  </p>
-                  <div className="try-faucet">
-                    <button className="code mono" onClick={copyCode} title="Copy the code">
-                      {copied ? "Copied" : FAUCET_CODE}
-                    </button>
-                    <a className="btn" href={FAUCET} target="_blank" rel="noreferrer">
-                      Open the faucet
-                    </a>
-                  </div>
+                  {isMiniPay ? (
+                    <>
+                      <p>Top up with your card, bank or mobile money in MiniPay, then come back. This page notices when it lands.</p>
+                      <a className="btn primary" href={MINIPAY_ADD_CASH}>
+                        Add cash
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        The easiest way is MiniPay, a dollar wallet that tops up from local cards, banks and mobile money in over 60
+                        countries. This opens Plug inside it.
+                      </p>
+                      <a className="btn primary" href={openInMiniPay()}>
+                        Top up with card or mobile money
+                      </a>
+                    </>
+                  )}
+                  <details className="try-faucet">
+                    <summary>Testing for the hackathon? Get free test dollars instead</summary>
+                    <p>
+                      Claim from the hackathon faucet with this code, sent to <span className="mono">{address && short(address)}</span>.
+                    </p>
+                    <div className="try-faucet-row">
+                      <button className="code mono" onClick={copyCode} title="Copy the code">
+                        {copied ? "Copied" : FAUCET_CODE}
+                      </button>
+                      <a className="btn" href={FAUCET} target="_blank" rel="noreferrer">
+                        Open the faucet
+                      </a>
+                    </div>
+                  </details>
                 </>
               )}
             </div>
