@@ -14,7 +14,6 @@ const FAUCET_CODE = "QXO4ND";
 const NEED = 0.1;
 // MiniPay tops up from local cards, banks and mobile money.
 const MINIPAY_ADD_CASH = "https://link.minipay.xyz/add_cash?tokens=USDT,USDC";
-const openInMiniPay = () => `https://link.minipay.xyz/browse?url=${encodeURIComponent(`${location.origin}/#try`)}`;
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const STEPS = ["Wallet", "Ten cents", "Buy"];
@@ -96,7 +95,7 @@ export function TryIt() {
           <button className="inline-link" onClick={open} disabled={!projectId}>
             email or your own wallet
           </button>
-          , or <a href={openInMiniPay()}>open Plug in MiniPay</a>
+          . In MiniPay, open this page from Developer Settings → Load test page
         </p>
       );
     }
@@ -106,8 +105,8 @@ export function TryIt() {
         Add cash in MiniPay
       </a>
     ) : (
-      <a className="btn primary btn-lg" href={openInMiniPay()}>
-        Top up with card or mobile money
+      <a className="btn primary btn-lg" href="https://www.minipay.to" target="_blank" rel="noreferrer">
+        Get MiniPay to top up
       </a>
     );
     note = (
@@ -117,7 +116,7 @@ export function TryIt() {
           : `${short(address!)} has ${(bal.USDT + bal.USDC).toFixed(2)} in dollars. ${
               isMiniPay
                 ? "Add at least 0.10 with a card, bank or mobile money, then come back. This page notices"
-                : "MiniPay tops up from local cards, banks and mobile money in over 60 countries, and opens Plug inside it"
+                : "MiniPay tops up from local cards, banks and mobile money in over 60 countries. Then open this page in it from Developer Settings → Load test page"
             }`}
       </p>
     );
