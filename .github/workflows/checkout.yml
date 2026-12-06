@@ -1,0 +1,47 @@
+name: checkout
+
+# Places paid orders through Agent Vault. The hosted site can't run a browser,
+# so it queues each paid order and wakes this workflow; the schedule is a
+# backstop in case a wake-up is missed.
+on:
+  repository_dispatch:
+    types: [order-paid]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: checkout
+  cancel-in-progress: false
+
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: |
+          npm ci || {
+            # Agent Vault republishes its SDK at the same URL, which breaks the
+            # lockfile's checksum. Install the current one instead.
+            npm pkg delete dependencies.@agentvault/playwright
+            npm install
+            curl -sSfL https://app.agentvault.io/sdk/agentvault-playwright.tgz -o av.tgz
+            npm install --no-save ./av.tgz
+          }
+      - name: Browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Place paid orders
+        run: npx tsx scripts/worker.ts --once
+        env:
+          AGENT_PRIVATE_KEY: ${{ secrets.AGENT_PRIVATE_KEY }}
+          SELF_AGENT_PAY_API_KEY: ${{ secrets.SELF_AGENT_PAY_API_KEY }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          ATTRIBUTION_CODE: celo_84d15668357b
+          AGENT_ID: "10240"

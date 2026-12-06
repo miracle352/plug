@@ -13,6 +13,7 @@ const { agentVault } = await import("../src/agentvault.js");
 //
 //   npm run worker
 //   npm run worker -- ord_123   (also retries that order if it failed)
+//   npm run worker -- --once    (one pass, then exit: how GitHub Actions runs it)
 
 const EVERY_MS = 10_000;
 if (!process.env.UPSTASH_REDIS_REST_URL && !process.env.KV_REST_API_URL) {
@@ -20,7 +21,19 @@ if (!process.env.UPSTASH_REDIS_REST_URL && !process.env.KV_REST_API_URL) {
 }
 if (!process.env.SELF_AGENT_PAY_API_KEY) throw new Error("Add SELF_AGENT_PAY_API_KEY to .env.");
 
-for (const id of process.argv.slice(2)) {
+const args = process.argv.slice(2);
+const once = args.includes("--once");
+const ids = args.filter((a) => a.startsWith("ord_"));
+// Several workers can run at once (your laptop, GitHub Actions). Each claims an
+// order before placing it and backs off if another got there first.
+const me = `${process.env.GITHUB_ACTIONS ? "github" : "local"}-${process.pid}-${Math.random().toString(36).slice(2, 6)}`;
+async function claim(id: string) {
+  await updateOrder(id, { note: `claimed by ${me}` });
+  await new Promise((r) => setTimeout(r, 1500));
+  return (await getOrder(id))?.note === `claimed by ${me}`;
+}
+
+for (const id of ids) {
   const o = await getOrder(id);
   if (!o) console.log(`worker: no order ${id}`);
   else if (o.status === "failed" || o.status === "checking_out" || (o.status === "fulfilled" && process.env.RECHECK === "1")) {
@@ -37,8 +50,12 @@ async function tick() {
   try {
     const waiting = (await listOrders()).filter((o) => o.status === "checking_out" && o.note === "waiting for the operator");
     for (const o of waiting) {
+      if (!(await claim(o.id))) {
+        console.log(`worker: ${o.id} taken by another worker`);
+        continue;
+      }
       console.log(`worker: ${o.id} ${o.product.url}`);
-      await agentVault.start(o);
+      await agentVault.start((await getOrder(o.id))!);
       const after = await getOrder(o.id);
       console.log(`worker: ${o.id} ${after?.status}${after?.note ? ` (${after.note})` : ""}`);
     }
@@ -50,4 +67,5 @@ async function tick() {
   }
 }
 await tick();
+if (once) process.exit(0);
 setInterval(tick, EVERY_MS);
