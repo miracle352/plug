@@ -7,9 +7,8 @@
   align-items: center;
   padding-top: 6rem;
   padding-bottom: 3.5rem;
-  overflow: visible;
+  overflow: hidden;
   isolation: isolate;
-  z-index: 3;
 }
 .hero-media {
   position: absolute;
@@ -1437,11 +1436,6 @@
   margin: 0;
 }
 
-/* The card's flight down the page. */
-.vault-fly {
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
-}
 
 /* Reveal on arrival */
 .rv {
