@@ -44,7 +44,20 @@ if (projectId) {
       icons: [`${window.location.origin}/favicon.svg`],
     },
     featuredWalletIds: FEATURED,
-    features: { analytics: false, email: false, socials: false, swaps: false, onramp: false, history: false },
+    // Email and Google sign-in give newcomers a wallet in seconds. Reown's
+    // dashboard has the final say on these; the values here are the fallback.
+    features: {
+      analytics: false,
+      email: true,
+      socials: ["google", "x", "apple", "discord", "github"],
+      emailShowWallets: true,
+      swaps: false,
+      onramp: false,
+      history: false,
+    },
+    // A plain key, not a smart account: the x402 payment is an EIP-3009
+    // signature that the token checks with ecrecover.
+    defaultAccountTypes: { eip155: "eoa" },
     themeMode: "dark",
     themeVariables: {
       "--w3m-accent": "#fcff52",

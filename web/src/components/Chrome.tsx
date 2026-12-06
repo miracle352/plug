@@ -16,7 +16,7 @@ export function Nav() {
   return (
     <nav className={`nav${scrolled ? " scrolled" : ""}`} aria-label="Main">
       <div className="wrap">
-        <a className="brand" href="#top" aria-label="Plug home">
+        <a className="brand" href="/#top" aria-label="Plug home">
           <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden>
             <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" strokeWidth="3.5" />
             <circle cx="32" cy="32" r="12" fill="none" stroke="#3e5a50" strokeWidth="3" />
@@ -25,10 +25,11 @@ export function Nav() {
           plug
         </a>
         <div className="nav-links">
-          <a href="#buy">Buy</a>
-          <a href="#how">How it works</a>
-          <a href="#agents">For agents</a>
-          <a href="#ledger">Orders</a>
+          <a href="/#try">Try it</a>
+          <a href="/#buy">Buy</a>
+          <a href="/#how">How it works</a>
+          <a href="/#agents">For agents</a>
+          <a href="/#ledger">Orders</a>
         </div>
         <button className="btn" onClick={() => open()} disabled={!projectId}>
           {isConnected && address ? <span className="mono">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span> : "Connect wallet"}

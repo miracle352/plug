@@ -31,6 +31,8 @@ export type Order = {
   refund?: { amount: string; hash: string };
   confirmation?: string;
   note?: string;
+  // When the order reached each status, for receipts ("bought 84 s after paying").
+  times?: Partial<Record<OrderStatus, string>>;
 };
 
 type Store = {
@@ -126,7 +128,9 @@ export async function updateOrder(id: string, patch: Partial<Order> & { addTx?: 
   const cur = await store.get(id);
   if (!cur) throw new Error(`unknown order ${id}`);
   const { addTx, ...rest } = patch;
-  const next: Order = { ...cur, ...rest, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const next: Order = { ...cur, ...rest, updatedAt: now };
+  if (rest.status && rest.status !== cur.status) next.times = { ...cur.times, [rest.status]: now };
   if (addTx) next.txs = [...cur.txs, addTx];
   await store.put(next);
   return next;

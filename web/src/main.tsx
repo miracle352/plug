@@ -9,6 +9,9 @@ import { Cities } from "./components/Cities";
 import { Hero } from "./components/Hero";
 import { Ledger } from "./components/Ledger";
 import { RateStrip, useRates } from "./components/RateStrip";
+import { Receipt } from "./components/Receipt";
+import { TryIt } from "./components/TryIt";
+import { usePath } from "./nav";
 import "./styles.css";
 import "./page.css";
 import { isMiniPay, queryClient, wagmiAdapter } from "./wallet";
@@ -24,20 +27,36 @@ function MiniPayAutoConnect() {
   return null;
 }
 
-function App() {
+function Home() {
   const { rates, asOf } = useRates();
+  // Arriving from a receipt with a #section: scroll to it once it's rendered.
+  useEffect(() => {
+    if (location.hash) setTimeout(() => document.querySelector(location.hash)?.scrollIntoView(), 60);
+  }, []);
+  return (
+    <>
+      <Hero />
+      <RateStrip rates={rates} asOf={asOf} />
+      <TryIt />
+      <Buy rates={rates} />
+      <Cities rates={rates} />
+      <Agents />
+      <Ledger />
+    </>
+  );
+}
+
+function App() {
+  const path = usePath();
+  const receipt = path.match(/^\/o\/(ord_[a-z0-9]+)$/i)?.[1];
+  useEffect(() => {
+    document.title = receipt ? `Order ${receipt} · Plug` : "Plug: buy from any store, pay from your wallet";
+  }, [receipt]);
   return (
     <>
       <MiniPayAutoConnect />
       <Nav />
-      <main id="top">
-        <Hero />
-        <RateStrip rates={rates} asOf={asOf} />
-        <Buy rates={rates} />
-        <Cities rates={rates} />
-        <Agents />
-        <Ledger />
-      </main>
+      <main id="top">{receipt ? <Receipt id={receipt} /> : <Home />}</main>
       <Footer />
     </>
   );

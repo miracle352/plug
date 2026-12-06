@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { explorerTx, getLedger } from "../api";
+import { go, receiptPath } from "../nav";
 
 type Entry = Awaited<ReturnType<typeof getLedger>>[number];
 
@@ -44,6 +45,8 @@ export function Ledger() {
           <p>Real purchases through Plug, newest first, with the transactions behind each one. Buyers' details stay private.</p>
         </div>
 
+        {rows && rows.length > 0 && <Testers rows={rows} />}
+
         {rows === null ? (
           <p className="mute">Loading orders…</p>
         ) : rows.length === 0 ? (
@@ -54,10 +57,19 @@ export function Ledger() {
               <li key={r.id} className={`ledger-row s-${r.status}`}>
                 <span className="ledger-when">{ago(r.at)}</span>
                 <span className="ledger-what">
-                  <strong>{r.item}</strong>
+                  <a
+                    href={receiptPath(r.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      go(receiptPath(r.id));
+                    }}
+                  >
+                    <strong>{r.item}</strong>
+                  </a>
                   <span className="mute">
                     {r.store}
                     {r.byAgent ? ", bought by an agent" : ""}
+                    {r.seconds ? `, placed ${r.seconds} s after payment` : ""}
                   </span>
                 </span>
                 <span className="ledger-paid mono">{r.paid}</span>
@@ -75,5 +87,29 @@ export function Ledger() {
         )}
       </div>
     </section>
+  );
+}
+
+// Everyone who has paid through Plug, first payment first. Wallet addresses
+// are public onchain; they're shortened here.
+function Testers({ rows }: { rows: Entry[] }) {
+  const firsts = new Map<string, string>();
+  for (const r of [...rows].reverse()) if (r.buyer && !firsts.has(r.buyer)) firsts.set(r.buyer, r.at);
+  if (firsts.size === 0) return null;
+  return (
+    <div className="testers">
+      <h3 className="testers-head">
+        {firsts.size === 1 ? "1 wallet has paid through Plug so far" : `${firsts.size} wallets have paid through Plug so far`}
+      </h3>
+      <ol className="testers-list">
+        {[...firsts].map(([who, at], i) => (
+          <li key={who}>
+            <span className="testers-n mono">{i + 1}</span>
+            <span className="mono">{who}</span>
+            <span className="mute">{ago(at)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

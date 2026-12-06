@@ -50,11 +50,11 @@ export function Hero() {
             with a card that nobody ever sees: not you, not your agent, not us.
           </p>
           <div className="hero-actions">
-            <a className="btn primary" href="#buy">
-              Paste a link
+            <a className="btn primary" href="#try">
+              Try it in 30 seconds
             </a>
-            <a className="btn" href="#agents">
-              Give your agent a card
+            <a className="btn" href="#buy">
+              Paste a link
             </a>
           </div>
         </div>

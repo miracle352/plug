@@ -1,6 +1,6 @@
 import { ExactEvmScheme, type ClientEvmSigner } from "@x402/evm";
 import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
-import { createPublicClient, http, type WalletClient } from "viem";
+import { createPublicClient, erc20Abi, http, type WalletClient } from "viem";
 import { celo } from "viem/chains";
 
 // Talking to the Plug API, and paying an order over x402 from the visitor's
@@ -40,7 +40,13 @@ export type Order = {
   chargedUsd?: number;
   refund?: { amount: string; hash: string };
   note?: string;
+  confirmation?: string;
+  times?: Partial<Record<Order["status"], string>>;
 };
+
+export const PRACTICE_URL = "https://app.agentvault.io/demo-checkout";
+// A finished order anyone can open to see the whole path.
+export const SAMPLE_ORDER = "ord_4bd7131dac4f";
 
 export type Quote = { order: Order; breakdown: { itemUsd: number; feeUsd: number; bufferUsd: number }; pay: string };
 
@@ -55,12 +61,26 @@ export const getRates = () =>
 
 export const getLedger = () =>
   fetch("/api/ledger").then((r) =>
-    json<{ id: string; at: string; status: Order["status"]; item: string; store: string; paid: string; byAgent: boolean; txs: { label: string; hash: string }[] }[]>(r),
+    json<
+      {
+        id: string;
+        at: string;
+        status: Order["status"];
+        item: string;
+        store: string;
+        paid: string;
+        byAgent: boolean;
+        buyer: string | null;
+        practice: boolean;
+        seconds: number | null;
+        txs: { label: string; hash: string }[];
+      }[]
+    >(r),
   );
 
 export const getOrder = (id: string) => fetch(`/api/orders/${id}`).then((r) => json<Order>(r));
 
-export const createQuote = (url: string, currency: CurrencyCode, email: string) =>
+export const createQuote = (url: string, currency: CurrencyCode, email?: string) =>
   fetch("/api/orders", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -68,6 +88,16 @@ export const createQuote = (url: string, currency: CurrencyCode, email: string) 
   }).then((r) => json<Quote>(r));
 
 const reader = createPublicClient({ chain: celo, transport: http() });
+
+// How much USD₮ and USDC a wallet holds, in dollars.
+export async function dollarBalances(address: `0x${string}`) {
+  const [usdt, usdc] = await Promise.all(
+    (["USDT", "USDC"] as const).map((c) =>
+      reader.readContract({ address: TOKEN[c], abi: erc20Abi, functionName: "balanceOf", args: [address] }).catch(() => 0n),
+    ),
+  );
+  return { USDT: Number(usdt) / 1e6, USDC: Number(usdc) / 1e6 };
+}
 
 export async function payOrder(q: Quote, wallet: WalletClient) {
   const account = wallet.account!;

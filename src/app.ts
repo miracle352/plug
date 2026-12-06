@@ -115,6 +115,10 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
         paid: o.pay.display,
         currency: o.pay.currency,
         byAgent: !!o.buyer.agentId,
+        // The paying wallet is public onchain anyway; shortened for the wall.
+        buyer: o.buyer.payer ? `${o.buyer.payer.slice(0, 6)}…${o.buyer.payer.slice(-4)}` : null,
+        practice: o.product.url.includes("agentvault.io/demo-checkout"),
+        seconds: o.times?.paid && o.times?.fulfilled ? Math.round((Date.parse(o.times.fulfilled) - Date.parse(o.times.paid)) / 1000) : null,
         txs: o.txs,
       })),
     );
@@ -123,7 +127,10 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
   app.post("/orders", async (c) => {
     const body = await c.req.json().catch(() => ({}));
     const { url, currency = "USDT", email, agentId } = body as Record<string, string>;
-    if (!url || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    // The practice store sends no receipt, so it needs no email.
+    const practiceUrl = typeof url === "string" && url.includes("agentvault.io/demo-checkout");
+    const mail = email || (practiceUrl ? "practice@plug.invalid" : "");
+    if (!url || !mail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) {
       return c.json({ error: "Send a product link and the email the store should send the receipt to." }, 400);
     }
     if (!PAY_CURRENCIES.includes(currency as PayCurrency)) {
@@ -140,7 +147,7 @@ export function createApp(background: Background = (p) => void p.catch(() => {})
         id,
         status: "quoted",
         product,
-        deliverTo: { email },
+        deliverTo: { email: mail },
         buyer: { agentId: agentId === undefined ? undefined : String(agentId) },
         pay: { currency: q.currency, amount: q.amount.toString(), display: q.display, usdEquivalent: q.usdEquivalent },
         expiresAt: new Date(Date.now() + QUOTE_TTL_MS).toISOString(),
