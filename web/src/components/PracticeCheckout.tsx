@@ -96,7 +96,7 @@ export function PracticeCheckout({ state = "loop", last4 = "1111" }: { state?: C
             return (
               <label key={f.label} className={`pc-field${f.wide ? " wide" : ""}${"minor" in f ? " minor" : ""}${active === i ? " typing" : ""}`}>
                 <span>{f.label}</span>
-                <span className={`pc-input mono${"card" in f && v ? " token" : ""}`}>
+                <span className={`pc-input mono${"card" in f && v ? " token" : ""}`} data-card-slot={f.label === "Card number" ? "" : undefined}>
                   {v || " "}
                   {active === i && <i className="pc-caret" aria-hidden />}
                 </span>

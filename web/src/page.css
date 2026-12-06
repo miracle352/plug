@@ -7,13 +7,15 @@
   align-items: center;
   padding-top: 6rem;
   padding-bottom: 3.5rem;
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
+  z-index: 3;
 }
 .hero-media {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
 
 }
 .hero-media video {
@@ -1433,4 +1435,43 @@
 }
 .receipt-store {
   margin: 0;
+}
+
+/* The card's flight down the page. */
+.vault-fly {
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+
+/* Reveal on arrival */
+.rv {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
+    clip-path 1000ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms);
+}
+.rv.in {
+  opacity: 1;
+  transform: none;
+}
+.h2.rv,
+.section-head > .h2.rv,
+.try-copy > .h2.rv,
+.agents-copy > .h2.rv {
+  clip-path: inset(0 0 100% 0);
+  transform: translateY(48px);
+}
+.h2.rv.in {
+  clip-path: inset(-10% -5% -20% -5%);
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv,
+  .h2.rv {
+    transform: none;
+    clip-path: none;
+    transition: opacity 300ms linear;
+  }
 }

@@ -12,6 +12,7 @@ import { RateStrip, useRates } from "./components/RateStrip";
 import { Receipt } from "./components/Receipt";
 import { TryIt } from "./components/TryIt";
 import { usePath } from "./nav";
+import { useReveal } from "./reveal";
 import "./styles.css";
 import "./page.css";
 import { isMiniPay, queryClient, wagmiAdapter } from "./wallet";
@@ -49,6 +50,7 @@ function Home() {
 function App() {
   const path = usePath();
   const receipt = path.match(/^\/o\/(ord_[a-z0-9]+)$/i)?.[1];
+  useReveal(path);
   useEffect(() => {
     document.title = receipt ? `Order ${receipt} · Plug` : "Plug: buy from any store, pay from your wallet";
   }, [receipt]);
