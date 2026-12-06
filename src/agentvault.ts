@@ -86,7 +86,7 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
   L("clicked Get");
   // Gumroad's thank-you page: read its accessibility tree (headings, link
   // names) for Gumroad's own wording. The SDK can't read page text otherwise.
-  const DONE = /purchase was successful|thanks for your purchase|view content/i;
+  const DONE = /purchase was successful|thanks for your purchase|view content|signed up with .* for free|we emailed the details/i;
   for (let i = 0; i < 12; i++) {
     await new Promise((r) => setTimeout(r, 2500));
     const tree: string = await page.snapshot({ depth: 14 }).catch(() => "");
@@ -97,6 +97,15 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
       return settleFulfilled(order.id, 0, `Gumroad confirmed the order ("${said}"); the download goes to ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}`);
     }
     const seen = await page.observe().catch(() => null);
+    // Gumroad's free-item confirmation arrives as a page message, the same
+    // channel as errors, so read it before calling it a refusal.
+    const msg = [].concat(seen?.errorText ?? []).join(" ");
+    if (DONE.test(msg)) {
+      const said = msg.match(DONE)![0];
+      L(`Gumroad's page says "${said}"`);
+      await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
+      return settleFulfilled(order.id, 0, `Gumroad confirmed the order ("${said}"); the download goes to ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}`);
+    }
     if (seen?.errorText?.length) {
       L(`Gumroad showed an error: ${[].concat(seen.errorText).join(" ")}`);
       return settleRefused(order.id, `Gumroad didn't accept the order: ${[].concat(seen.errorText).join(" ").slice(0, 120)}`);
