@@ -16,6 +16,11 @@ const { agentVault } = await import("../src/agentvault.js");
 //   npm run worker -- --once    (one pass, then exit: how GitHub Actions runs it)
 
 const EVERY_MS = 10_000;
+// On GitHub before the repo's secrets are set: nothing to do, not an error.
+if (process.argv.includes("--once") && (!process.env.UPSTASH_REDIS_REST_URL || !process.env.SELF_AGENT_PAY_API_KEY || !process.env.AGENT_PRIVATE_KEY)) {
+  console.log("worker: secrets not set yet, skipping");
+  process.exit(0);
+}
 if (!process.env.UPSTASH_REDIS_REST_URL && !process.env.KV_REST_API_URL) {
   throw new Error("Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to .env (same values as on Vercel).");
 }
