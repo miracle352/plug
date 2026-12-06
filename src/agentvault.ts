@@ -99,6 +99,8 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
         return settleFulfilled(order.id, 0, `Gumroad order placed for ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}; the download link goes to that inbox`);
       }
       if (outcome === "DECLINED") return settleRefused(order.id, "Gumroad didn't accept the order");
+      const shot = `data/${order.id}-gumroad.png`;
+      await page.screenshot({ path: shot, fullPage: true }).then(() => L(`screenshot saved to ${shot}`)).catch((e: Error) => L(`screenshot failed: ${e.message}`));
       return updateOrder(order.id, {
         status: "failed",
         note: "Gumroad didn't show a clear confirmation; check the buyer's inbox for the download email",
