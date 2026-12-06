@@ -18,7 +18,9 @@ const manual: CheckoutDriver = {
 };
 
 export async function driver(): Promise<CheckoutDriver> {
-  const mode = process.env.CHECKOUT_MODE ?? "manual";
+  // Vercel can't run a browser, so the hosted site always queues orders for
+  // the checkout worker (npm run worker), whatever CHECKOUT_MODE says.
+  const mode = process.env.VERCEL ? "manual" : (process.env.CHECKOUT_MODE ?? "manual");
   if (mode === "manual") return manual;
   if (mode === "agentvault") return (await import("./agentvault.js")).agentVault;
   throw new Error(`unknown CHECKOUT_MODE ${mode}`);
