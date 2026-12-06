@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useDisconnect } from "wagmi";
 import { animateCanvas, drawRosette } from "../guilloche";
 import { isMiniPay, projectId, useWalletModal } from "../wallet";
 
@@ -7,6 +7,19 @@ export function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const { open } = useWalletModal();
   const { address, isConnected } = useAccount();
+  const { disconnect } = useDisconnect();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => !(e.target as HTMLElement).closest(".acct") && setMenu(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 40);
     on();
@@ -34,10 +47,23 @@ export function Nav() {
         {/* Inside MiniPay the wallet is already connected: show it, no button. */}
         {isMiniPay ? (
           address && <span className="mono nav-addr">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span>
+        ) : isConnected && address ? (
+          <div className="acct">
+            <button className="btn" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)}>
+              <span className="mono">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span>
+            </button>
+            {menu && (
+              <div className="acct-menu" role="menu">
+                <button role="menuitem" onClick={() => { setMenu(false); open(); }}>Wallet details</button>
+                <button role="menuitem" onClick={() => { setMenu(false); navigator.clipboard?.writeText(address); }}>Copy address</button>
+                <button role="menuitem" onClick={() => { setMenu(false); disconnect(); }}>Disconnect</button>
+              </div>
+            )}
+          </div>
         ) : (
-        <button className="btn" onClick={() => open()} disabled={!projectId}>
-          {isConnected && address ? <span className="mono">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span> : "Connect wallet"}
-        </button>
+          <button className="btn" onClick={() => open()} disabled={!projectId}>
+            Connect wallet
+          </button>
         )}
       </div>
     </nav>
