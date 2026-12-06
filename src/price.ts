@@ -116,7 +116,10 @@ export async function readProduct(link: string): Promise<Product> {
   const final = new URL(page.finalUrl || url.toString());
 
   const product = (await fromShopify(final, page.text)) ?? fromJsonLd(final, page.text) ?? fromMeta(final, page.text);
-  if (!product || !Number.isFinite(product.priceUsd) || product.priceUsd <= 0) {
+  // "Pay what you want" stores list free items at $0; anywhere else a zero
+  // price means we read the page wrong.
+  const freeOk = /(^|\.)gumroad\.com$|(^|\.)lemonsqueezy\.com$/.test(final.hostname);
+  if (!product || !Number.isFinite(product.priceUsd) || product.priceUsd < 0 || (product.priceUsd === 0 && !freeOk)) {
     throw new Error("Couldn't find a price on that page. Try the product page itself, not a search or category page.");
   }
   product.priceUsd = Math.round(product.priceUsd * 100) / 100;
