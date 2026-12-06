@@ -50,7 +50,8 @@ if (projectId) {
       analytics: false,
       email: true,
       socials: ["google", "x", "apple", "discord", "github"],
-      emailShowWallets: true,
+      // Email and social sign-in first; wallets one tap below.
+      emailShowWallets: false,
       swaps: false,
       onramp: false,
       history: false,
@@ -79,3 +80,12 @@ export const useWalletModal: () => { open: () => void } = projectId
       return { open: () => void open() };
     }
   : () => noModal;
+
+// Straight to Google sign-in, skipping the wallet list.
+import { useAppKitWallet } from "@reown/appkit-wallet-button/react";
+export const useGoogleSignIn: () => { start: () => void; pending: boolean; error?: string } = projectId
+  ? () => {
+      const w = useAppKitWallet();
+      return { start: () => void w.connect("google").catch(() => {}), pending: w.isPending, error: w.error?.message };
+    }
+  : () => ({ start: () => alert("Wallets aren't set up on this deployment yet."), pending: false });

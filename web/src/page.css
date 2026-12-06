@@ -924,13 +924,10 @@
 .try-copy .try-sample {
   margin-top: 1.25rem;
 }
-.try-sample a {
-  color: var(--paper);
-  text-underline-offset: 4px;
-  text-decoration-color: var(--engraving);
-}
-.try-sample a:hover {
-  text-decoration-color: var(--signal);
+.try-connect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 .try-steps {
   list-style: none;
