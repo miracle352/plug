@@ -73,7 +73,10 @@ async function fillDemo(page: any, cat: Catalog, L: (m: string) => void) {
 // (reCAPTCHA) goes to the vault owner; Plug never tries to get around it.
 async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string) => void) {
   const html = await fetch(order.product.url, { headers: { "user-agent": "Mozilla/5.0 Plug" } }).then((r) => r.text());
-  const id = html.match(/checkout\?product=([A-Za-z0-9_-]+)/)?.[1];
+  // The product's id: in its checkout link when the page has one, otherwise
+  // the "sku" of its structured data (the same id).
+  const m = html.match(/checkout\?product=([A-Za-z0-9_-]+)/) ?? html.match(/"sku":"([A-Za-z0-9_-]+)"/) ?? html.match(/&quot;sku&quot;:&quot;([A-Za-z0-9_-]+)&quot;/);
+  const id = m?.[1];
   if (!id) return settleRefused(order.id, "couldn't find this Gumroad product's checkout");
   await page.goto(`https://gumroad.com/checkout?product=${id}&quantity=1&price=0`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector('input[type="email"]', { state: "visible", timeout: 20_000 });
