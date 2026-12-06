@@ -40,21 +40,28 @@ const REFUSED_BEFORE_CHARGE = new Set([
 
 const log = (id: string) => (m: string) => console.log(`[vault ${id}] ${m}`);
 
-async function fillDemo(page: any, cat: Catalog, total: number) {
+async function fillDemo(page: any, cat: Catalog, L: (m: string) => void) {
   // Agent Vault's practice checkout: a plain form, charges nothing.
-  await page.fill("#firstName", cat.firstName!);
-  await page.fill("#lastName", cat.lastName!);
-  await page.fill("#street", cat.street1!);
-  await page.fill("#city", cat.city!);
-  await page.fill("#state", cat.state!);
-  await page.fill("#zip", cat.zip!);
-  await page.fill("#expiryMonth", cat.exp!.slice(0, 2));
-  await page.fill("#expiryYear", `20${cat.exp!.slice(2)}`);
+  const fill = async (sel: string, v: string | undefined, opts?: object) => {
+    if (!v) throw new Error(`nothing to fill in ${sel}: add it to your Agent Vault profile`);
+    const r = await page.fill(sel, v, opts);
+    L(`filled ${sel}${r && Object.keys(r).length ? " " + JSON.stringify(r) : ""}`);
+    return r;
+  };
+  await fill("#firstName", cat.firstName);
+  await fill("#lastName", cat.lastName);
+  await fill("#street", cat.street1);
+  await fill("#city", cat.city);
+  await fill("#state", cat.state);
+  await fill("#zip", cat.zip);
+  await fill("#expiryMonth", cat.exp?.slice(0, 2));
+  await fill("#expiryYear", cat.exp ? `20${cat.exp.slice(2)}` : undefined);
   // Number, then CVV, with nothing in between.
   // The practice page shows a $20.00 order whatever Plug charged for the test.
-  const card = await page.fill("#cardNumber", cat.cardNumber!, { amount: 20, currency: "USD" });
-  await page.fill("#cvv", cat.cardCvv!);
-  await page.click("#submit");
+  const card = await fill("#cardNumber", cat.cardNumber, { amount: 20, currency: "USD" });
+  await fill("#cvv", cat.cardCvv);
+  const click = await page.click("#submit");
+  L(`clicked submit${click && Object.keys(click).length ? " " + JSON.stringify(click) : ""}`);
   // Under a "fill a test card" key Agent Vault reports the card it typed was the
   // public test card, not the owner's.
   return Boolean(card?.card_fields_verified || card?.verification);
@@ -92,7 +99,7 @@ async function run(order: Order) {
     }
 
     if (isDemo) {
-      const testCard = await fillDemo(page, cat, total);
+      const testCard = await fillDemo(page, cat, L);
       // The SDK can't read page text (page.evaluate is off), so wait for the
       // practice page's own success panel.
       let placed = true;
@@ -100,6 +107,10 @@ async function run(order: Order) {
         placed = false;
         L(`no confirmation: ${e.message}`);
       });
+      if (!placed) {
+        const shot = `data/${order.id}-practice.png`;
+        await page.screenshot({ path: shot, fullPage: true }).then(() => L(`screenshot saved to ${shot}`)).catch((e: Error) => L(`screenshot failed: ${e.message}`));
+      }
       if (!placed) {
         return updateOrder(order.id, { status: "failed", note: "the practice checkout didn't confirm the order" });
       }
