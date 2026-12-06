@@ -84,6 +84,16 @@ async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string)
   L("filled the buyer's email");
   await page.click('button:has-text("Get")');
   L("clicked Get");
+  // Gumroad's thank-you page links to the content ("View content", /d/…).
+  const shown = await page
+    .waitForSelector('a[href*="gumroad.com/d/"], a[href^="/d/"]', { state: "visible", timeout: 25_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) {
+    L("Gumroad showed the download page");
+    await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
+    return settleFulfilled(order.id, 0, `Gumroad order placed for ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}; the download link goes to that inbox`);
+  }
   const deadline = Date.now() + 60_000;
   let handedOff = false;
   while (Date.now() < deadline) {

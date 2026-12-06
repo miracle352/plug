@@ -19,7 +19,8 @@
     "x402:check": "tsx scripts/x402-check.ts",
     "send": "tsx scripts/send.ts",
     "mcp": "tsx src/mcp.ts",
-    "worker": "tsx scripts/worker.ts"
+    "worker": "tsx scripts/worker.ts",
+    "complete": "tsx scripts/complete.ts"
   },
   "dependencies": {
     "@agentvault/playwright": "https://app.agentvault.io/sdk/agentvault-playwright.tgz",
