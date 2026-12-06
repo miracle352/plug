@@ -67,6 +67,47 @@ async function fillDemo(page: any, cat: Catalog, L: (m: string) => void) {
   return Boolean(card?.card_fields_verified || card?.verification);
 }
 
+// Gumroad, free ("pay what you want", $0): the product's checkout link, the
+// buyer's email, "Get". The SDK can't read page text, so the order counts as
+// placed when Gumroad's own order request comes back OK. A challenge
+// (reCAPTCHA) goes to the vault owner; Plug never tries to get around it.
+async function gumroadFree(page: any, order: Order, cat: Catalog, L: (m: string) => void) {
+  const html = await fetch(order.product.url, { headers: { "user-agent": "Mozilla/5.0 Plug" } }).then((r) => r.text());
+  const id = html.match(/checkout\?product=([A-Za-z0-9_-]+)/)?.[1];
+  if (!id) return settleRefused(order.id, "couldn't find this Gumroad product's checkout");
+  await page.goto(`https://gumroad.com/checkout?product=${id}&quantity=1&price=0`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector('input[type="email"]', { state: "visible", timeout: 20_000 });
+  await page.fill('input[type="email"]', cat.email!);
+  L("filled the buyer's email");
+  await page.click('button:has-text("Get")');
+  L("clicked Get");
+  const deadline = Date.now() + 60_000;
+  let handedOff = false;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const log = (await page.networkLog().catch(() => [])) as { method: string; host: string; path: string | null; status: number | "failed" }[];
+    const hit = log.find((n) => n.method === "POST" && /gumroad\.com$/.test(n.host) && /\/(orders|purchases)/.test(n.path ?? ""));
+    if (hit && typeof hit.status === "number" && hit.status >= 200 && hit.status < 300) {
+      L(`Gumroad accepted the order (${hit.method} ${hit.path} ${hit.status})`);
+      await page.recordOutcome({ orderTotal: "$0.00" }).catch(() => {});
+      return settleFulfilled(order.id, 0, `Gumroad order placed for ${order.deliverTo.email.replace(/^(.).*@/, "$1…@")}; the download link goes to that inbox`);
+    }
+    if (hit && (hit.status === "failed" || hit.status >= 400)) {
+      L(`Gumroad refused the order (${hit.status})`);
+      return settleRefused(order.id, "Gumroad didn't accept the order");
+    }
+    const ch = await page.detectChallenge().catch(() => null);
+    // A background reCAPTCHA alone reads as "ambiguous"; only a real prompt
+    // goes to the owner, once.
+    if (ch?.detected && !(ch as any).ambiguousOnly && !handedOff) {
+      handedOff = true;
+      L(`Gumroad asked for a human check (${ch.type ?? "challenge"}); handing it to the vault owner`);
+      await page.requestChallengeHandoff().catch((e: Error) => L(`handoff: ${e.message}`));
+    }
+  }
+  return updateOrder(order.id, { status: "failed", note: "Gumroad didn't confirm the order within a minute" });
+}
+
 async function run(order: Order) {
   const L = log(order.id);
   const url = order.product.url;
@@ -93,6 +134,9 @@ async function run(order: Order) {
     const isDemo = new URL(url).host === DEMO_HOST;
     const platform: Platform = isDemo ? "unknown" : await detectPlatform(page);
     L(`platform ${isDemo ? "agent-vault-demo" : platform}`);
+
+    // A free item on Gumroad has no card step, which the card playbook expects.
+    if (platform === "gumroad" && total === 0) return await gumroadFree(page, order, cat, L);
 
     if (!isDemo && !SUPPORTED.includes(platform)) {
       return settleRefused(order.id, `Plug can't check out on this kind of store yet (${platform})`);
