@@ -43,7 +43,8 @@ async function tick() {
       console.log(`worker: ${o.id} ${after?.status}${after?.note ? ` (${after.note})` : ""}`);
     }
   } catch (e) {
-    console.error("worker:", (e as Error).message);
+    // A dropped connection to the database: try again on the next tick.
+    console.error("worker:", (e as Error).message, "(will retry)");
   } finally {
     busy = false;
   }

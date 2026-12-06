@@ -52,9 +52,12 @@ async function fillDemo(page: any, cat: Catalog, total: number) {
   await page.fill("#expiryYear", `20${cat.exp!.slice(2)}`);
   // Number, then CVV, with nothing in between.
   // The practice page shows a $20.00 order whatever Plug charged for the test.
-  await page.fill("#cardNumber", cat.cardNumber!, { amount: 20, currency: "USD" });
+  const card = await page.fill("#cardNumber", cat.cardNumber!, { amount: 20, currency: "USD" });
   await page.fill("#cvv", cat.cardCvv!);
   await page.click("#submit");
+  // Under a "fill a test card" key Agent Vault reports the card it typed was the
+  // public test card, not the owner's.
+  return Boolean(card?.card_fields_verified || card?.verification);
 }
 
 async function run(order: Order) {
@@ -89,19 +92,20 @@ async function run(order: Order) {
     }
 
     if (isDemo) {
-      await fillDemo(page, cat, total);
-      // The practice page answers "Order placed!" and echoes what its server
-      // received, card truncated to the last 4: proof the proxy, not Plug,
-      // supplied the card.
-      const placed = await page.waitForSelector("text=Order placed!", { timeout: 30_000 }).then(() => true).catch(() => false);
+      const testCard = await fillDemo(page, cat, total);
+      // The SDK can't read page text (page.evaluate is off), so wait for the
+      // practice page's own success panel.
+      let placed = true;
+      await page.waitForSelector("#order-success", { state: "visible", timeout: 30_000 }).catch((e: Error) => {
+        placed = false;
+        L(`no confirmation: ${e.message}`);
+      });
       if (!placed) {
         return updateOrder(order.id, { status: "failed", note: "the practice checkout didn't confirm the order" });
       }
-      const text: string = await page.evaluate(() => document.querySelector("main")?.textContent ?? "").catch(() => "");
-      const last4 = text.match(/Card \(last 4\)\s*\*+(\d{4})/)?.[1];
-      L(`practice store confirmed, card ****${last4 ?? "?"}`);
+      L(`practice store confirmed the order${testCard ? " (test card typed, owner's card untouched)" : ""}`);
       await page.recordOutcome({ orderTotal: `$${total.toFixed(2)}` }).catch(() => {});
-      return settleFulfilled(order.id, total, `Agent Vault practice checkout: store received card ****${last4 ?? "?"}`);
+      return settleFulfilled(order.id, total, `Agent Vault practice checkout: order placed${testCard ? " with the test card" : ""}`);
     } else {
       if (platform === "shopify") L(await addToCartShopify(page, url, L));
       const signals = await classifyCheckoutSignals(page).catch(() => null);
